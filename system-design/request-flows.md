@@ -88,18 +88,24 @@ sequenceDiagram
   B->>B: location.reload() → new embedded data
 ```
 
-## 4. Demo publish (v1)
+## 4. Demo publish (static React app on GitHub Pages)
 
 ```mermaid
 sequenceDiagram
   autonumber
+  participant S as build_pages.sh
   participant M as make_demo.py
   participant E as Engine (PECUNIA_DATA=build/demo-data, PECUNIA_SCALE=0.1)
+  participant V as Vite (VITE_STATIC=1, base /pecunia/)
+  participant X as export-static.ts (Hono app.request, in-process)
   participant G as docs/ → GitHub Pages
-  M->>M: copy orders, scale positions, symlink price cache
+  S->>M: scaled demo data
   M->>E: build_analysis · shadow ×N · dip_analysis · sector_lab
-  E->>G: build_report (PECUNIA_DEMO=1) → docs/index.html
-  Note over G: Static. Any-ticker and Refresh show demo guidance.
+  E->>G: build_report (PECUNIA_DEMO=1) → docs/v1/index.html
+  S->>V: build React app → docs/index.html + assets/
+  S->>X: call every GET route against build/demo-data
+  X->>G: docs/api/**.json (summary, positions, history ×6, benchmarks, dips, sectors, trades, shadows)
+  Note over G: In the browser, api() maps /api/… paths onto these files. No server, no live data.
 ```
 
 ## 5. Live home dashboard (v2)

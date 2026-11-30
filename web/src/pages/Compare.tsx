@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, useBase, usePositions } from "../lib/api";
+import { STATIC, api, useBase, usePositions } from "../lib/api";
 import { money, pct, signedMoney, tone } from "../lib/format";
 import { Section, Skeleton } from "../components/ui";
 import ShadowView from "../components/ShadowView";
@@ -80,7 +80,7 @@ export default function Compare() {
         </div>
         <form onSubmit={submit} className="flex items-start gap-2">
           <div>
-            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Any ticker: NVDA, BRK.B, VTI…"
+            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={STATIC ? "Any ticker: NVDA, JPM, XLV…" : "Any ticker: NVDA, BRK.B, VTI…"}
               className="num w-60 rounded-full border border-line-strong bg-transparent px-4 py-2 text-[13px] uppercase outline-none placeholder:normal-case placeholder:text-tx-3 focus:border-orange" />
             {inputErr && <div className="mt-1 px-2 text-xs text-neg">{inputErr}</div>}
           </div>
@@ -94,7 +94,7 @@ export default function Compare() {
           Running the shadow analysis for <b className="text-tx">{t}</b>: fetching prices and replaying {base.data?.stats.nTrades.toLocaleString() ?? "your"} trades…
         </div>
       )}
-      {shadow.error && <div className="card px-6 py-5 text-sm text-neg">Couldn't analyze {t}: {(shadow.error as Error).message}. Check the symbol (Yahoo format, e.g. BRK.B, ^GSPC).</div>}
+      {shadow.error && <div className="card px-6 py-5 text-sm text-neg">{STATIC ? `${(shadow.error as Error).message}.` : <>Couldn't analyze {t}: {(shadow.error as Error).message}. Check the symbol (Yahoo format, e.g. BRK.B, ^GSPC).</>}</div>}
       {!base.data && <Skeleton className="h-[500px]" />}
       {base.data && bench && aligned && <ShadowView base={base.data} b={bench} />}
       {base.data && shadow.data && !aligned && <div className="card px-6 py-5 text-sm text-tx-2">This result is from an older data build. Press Refresh to rebuild.</div>}

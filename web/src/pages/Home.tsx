@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useHistory, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
+import { STATIC, useHistory, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 
 const RANGES = ["1W", "1M", "3M", "YTD", "1Y", "ALL"] as const;
@@ -54,9 +54,15 @@ function Header() {
         </div>
       </div>
       <div className="flex items-center gap-2 text-xs text-tx-2">
-        <span className={`size-2 rounded-full ${s.marketState === "open" ? "bg-pos animate-pulse" : "bg-tx-3"}`} />
-        {s.marketState === "open" ? "Live" : "Market closed"}
-        {s.pricesAsOf ? ` · prices ${clock(s.pricesAsOf)}` : ""} · positions {s.positionsAsOf}
+        {STATIC ? (
+          <><span className="size-2 rounded-full bg-orange" />Demo snapshot{s.pricesAsOf ? ` · prices ${longDate(new Date(s.pricesAsOf).toISOString().slice(0, 10))}, ${clock(s.pricesAsOf)}` : ""}</>
+        ) : (
+          <>
+            <span className={`size-2 rounded-full ${s.marketState === "open" ? "bg-pos animate-pulse" : "bg-tx-3"}`} />
+            {s.marketState === "open" ? "Live" : "Market closed"}
+            {s.pricesAsOf ? ` · prices ${clock(s.pricesAsOf)}` : ""} · positions {s.positionsAsOf}
+          </>
+        )}
       </div>
     </header>
   );
@@ -69,7 +75,7 @@ function ValueChart() {
   const points = useMemo(() => {
     if (!data?.length) return [];
     const pts: HistoryPoint[] = [...data];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = (STATIC && s?.pricesAsOf ? new Date(s.pricesAsOf) : new Date()).toISOString().slice(0, 10);
     const last = pts[pts.length - 1];
     if (s && today > last.d) pts.push({ ...last, d: today, value: s.value }); // live point
     return pts;

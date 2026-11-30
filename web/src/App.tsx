@@ -7,6 +7,7 @@ import Dips from "./pages/Dips";
 import Sectors from "./pages/Sectors";
 import Data from "./pages/Data";
 import { useTheme } from "./lib/theme";
+import { STATIC } from "./lib/api";
 
 export const ANALYSES = [
   { slug: "benchmarks", title: "S&P 500 / Nasdaq", desc: "Same dollars, same dates", page: Benchmarks },
@@ -22,6 +23,12 @@ export default function App() {
     <div className="flex min-h-full">
       <Rail theme={theme} />
       <main className="min-w-0 flex-1">
+        {STATIC && (
+          <div className="border-b border-line bg-orange/10 px-12 py-2 text-center text-xs text-tx-2">
+            <b className="text-orange">Demo</b> · every dollar amount and share count is scaled down 10× (percent returns are unchanged) · a frozen snapshot, so there's no live data or Refresh ·{" "}
+            <a href="https://github.com/raghav64/pecunia" className="font-medium text-tx underline">run it yourself →</a>
+          </div>
+        )}
         <Routes>
           <Route path="/" element={<Home />} />
           {ANALYSES.map(({ slug, page: Page }) => <Route key={slug} path={`/analysis/${slug}`} element={<Page />} />)}

@@ -5,7 +5,7 @@ Percent returns, IRR, TWR, drawdowns and market prices are unchanged (scaling ev
 cash flow by the same factor doesn't change them); only amounts and quantities shrink.
 
 Usage: uv run python scripts/make_demo.py [--scale 0.1]
-Writes: build/demo-data/ (git-ignored working copy) and docs/index.html (committed, GitHub Pages).
+Writes: build/demo-data/ (git-ignored working copy) and docs/v1/index.html (committed; the classic report at /pecunia/v1/).
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REAL = ROOT / "data"
 DEMO = ROOT / "build" / "demo-data"
-OUT = ROOT / "docs" / "index.html"
+OUT = ROOT / "docs" / "v1" / "index.html"
 
 
 def main() -> int:
@@ -44,7 +44,7 @@ def main() -> int:
            "PECUNIA_OUT": str(OUT), "PECUNIA_DEMO": "1", "PRICE_MAX_AGE": str(10 ** 9)}  # reuse cached prices, no refetch
     py = [sys.executable]
     steps = [["build_analysis.py"], ["shadow.py", *tickers], ["dip_analysis.py"], ["sector_lab.py"], ["build_report.py"]]
-    OUT.parent.mkdir(exist_ok=True)
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     for st in steps:
         r = subprocess.run(py + [str(ROOT / "scripts" / st[0]), *st[1:]], cwd=ROOT, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

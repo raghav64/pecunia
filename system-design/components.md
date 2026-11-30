@@ -114,15 +114,19 @@ Each component lists its responsibility, inputs → outputs, and the design deci
 
 ---
 
-## 10. Demo builder: `make_demo.py`
-**Responsibility:** a publishable copy with private amounts scaled.
+## 10. Demo builder: `build_pages.sh` (`make_demo.py` + `export-static.ts`)
+**Responsibility:** a publishable copy with private amounts scaled, served as static files.
 
-- **Steps:** create `build/demo-data/` (symlinked price cache, copied orders, scaled positions), rerun the engine with `PECUNIA_SCALE`, and write `docs/index.html` with `DEMO=true`.
+- **Steps:**
+  - `make_demo.py` creates `build/demo-data/` (symlinked price cache, copied orders, scaled positions), reruns the engine with `PECUNIA_SCALE`, and writes the classic report to `docs/v1/index.html`.
+  - Vite builds the React app with `VITE_STATIC=1` and base `/pecunia/` into `docs/`.
+  - `server/src/export-static.ts` calls every GET route in-process (`app.request`) against the demo data and writes `docs/api/**.json`. It refuses to run unless `PECUNIA_DATA` points at a demo directory.
+  - In the browser, `api()` maps each `/api/…` path onto a snapshot file; quotes and shadow series are one file each, filtered client-side. Live stream, Refresh and non-GET calls are disabled.
 - **Invariant:** only amounts and quantities change. Percentages, prices and dates are real.
 
 ---
 
-## 11. v2: Node API, SSE hub, React app (implemented: all pages in React; the v1 report remains for `./serve.sh` and the GitHub Pages demo)
+## 11. v2: Node API, SSE hub, React app (implemented: all pages in React; the v1 report remains for `./serve.sh` and at `/pecunia/v1/`)
 
 | Component | Responsibility |
 |---|---|

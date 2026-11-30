@@ -21,16 +21,50 @@ export type Positions = { positions: Position[]; cash: number; asOf: string; all
 export type HistoryPoint = { d: string; value: number; invested: number; spy: number; qqq: number };
 export type Settings = { theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number };
 
+/** Built for GitHub Pages: reads JSON snapshots from <base>/api/ instead of a live server. */
+export const STATIC = import.meta.env.VITE_STATIC === "1";
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (STATIC) return staticApi<T>(path, init);
   const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", "X-Pecunia": "1", ...init?.headers } });
   const body = await res.json().catch(() => ({}));
   if (!res.ok && res.status !== 409) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
   return body as T;
 }
 
+const snap = new Map<string, Promise<any>>();
+function load(rel: string) {
+  if (!snap.has(rel))
+    snap.set(rel, fetch(`${import.meta.env.BASE_URL}api/${rel}`).then((r) => {
+      if (!r.ok) { snap.delete(rel); throw Object.assign(new Error(`not in demo: ${rel}`), { status: r.status }); }
+      return r.json();
+    }));
+  return snap.get(rel)!;
+}
+const pick = (all: Record<string, unknown>, csv: string | null) =>
+  Object.fromEntries((csv ?? "").toUpperCase().split(",").filter((k) => k in all).map((k) => [k, all[k]]));
+
+/** Maps an API path onto the exported snapshot files (server/src/export-static.ts). */
+async function staticApi<T>(path: string, init?: RequestInit): Promise<T> {
+  if (init?.method && init.method !== "GET") throw new Error("Not available in the demo: run Pecunia locally to refresh data.");
+  const url = new URL(path, "http://x");
+  const p = url.pathname.replace(/^\/api\//, "");
+  if (p === "quotes") return pick(await load("quotes.json"), url.searchParams.get("symbols")) as T;
+  if (p === "shadows/series") return pick(await load("shadows/series.json"), url.searchParams.get("symbols")) as T;
+  if (p === "portfolio/history") return load(`portfolio/history-${(url.searchParams.get("range") ?? "ALL").toUpperCase()}.json`);
+  if (p.startsWith("shadow/")) {
+    const t = decodeURIComponent(p.slice(7));
+    return load(`shadow/${t.replace("^", "_")}.json`).catch(() => {
+      throw new Error(`${t} isn't precomputed in this demo (run Pecunia locally to analyze any ticker). Pick one from the leaderboard below`);
+    });
+  }
+  if (p === "refresh") return { status: "idle" } as T;
+  return load(`${p}.json`);
+}
+
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api<Settings>("/api/settings"), staleTime: Infinity });
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => api<Summary>("/api/portfolio/summary") });
-export const usePositions = () => useQuery({ queryKey: ["positions"], queryFn: () => api<Positions>("/api/positions"), refetchInterval: 60_000 });
+export const usePositions = () => useQuery({ queryKey: ["positions"], queryFn: () => api<Positions>("/api/positions"), refetchInterval: STATIC ? false : 60_000 });
 export const useHistory = (range: string) =>
   useQuery({ queryKey: ["history", range], queryFn: () => api<HistoryPoint[]>(`/api/portfolio/history?range=${range}`), staleTime: 5 * 60_000 });
 export const useQuotes = (symbols: string[]) =>
@@ -45,6 +79,7 @@ export function useLiveStream(watch: string[]) {
   const qc = useQueryClient();
   const key = watch.join(",");
   useEffect(() => {
+    if (STATIC) return; // the demo is a snapshot: no live stream
     const es = new EventSource("/api/stream");
     es.addEventListener("portfolio", (e) => qc.setQueryData(["summary"], JSON.parse((e as MessageEvent).data)));
     es.addEventListener("quotes", (e) => {

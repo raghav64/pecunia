@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { ChartLine, Compass, House, Menu, Moon, RefreshCw, Search, Sun, Table2, TrendingDown, type LucideIcon } from "lucide-react";
 import { ANALYSES } from "../App";
 import RefreshPanel from "./RefreshPanel";
+import { STATIC } from "../lib/api";
 import type { useTheme } from "../lib/theme";
 
 const ICONS: Record<string, LucideIcon> = { benchmarks: ChartLine, compare: Search, dips: TrendingDown, sectors: Compass, data: Table2 };
@@ -35,7 +36,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
   return (
     <aside ref={ref} className="sticky top-0 z-30 flex h-screen w-[72px] flex-none flex-col items-center gap-1.5 border-r border-line bg-rail py-5">
       <NavLink to="/" title="Pecunia" className="mb-3">
-        <img src="/favicon.png" alt="pecunia" className="size-9 rounded-lg" />
+        <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="pecunia" className="size-9 rounded-lg" />
       </NavLink>
       <NavLink to="/" end>{({ isActive }) => <RailButton label="Home" active={isActive}><House size={20} /></RailButton>}</NavLink>
       <RailButton label="Analysis menu" active={menu} onClick={() => setMenu((m) => !m)}><Menu size={20} /></RailButton>
@@ -49,7 +50,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
         );
       })}
       <div className="flex-1" />
-      <RailButton label="Refresh data" active={refresh} onClick={() => setRefresh((r) => !r)}><RefreshCw size={20} /></RailButton>
+      {!STATIC && <RailButton label="Refresh data" active={refresh} onClick={() => setRefresh((r) => !r)}><RefreshCw size={20} /></RailButton>}
       <RailButton label={theme.dark ? "Light theme" : "Dark theme"} onClick={theme.toggle}>
         {theme.dark ? <Sun size={20} /> : <Moon size={20} />}
       </RailButton>

@@ -6,7 +6,7 @@
 
 Pecunia pulls your real trade history from Webull (read-only), rebuilds your portfolio day by day, and answers that question honestly. It "shadows" every deposit into the S&P 500, the Nasdaq-100 or any ticker **on the exact same dates, with the exact same amounts**, then compares time-weighted and money-weighted returns.
 
-**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the full interactive report (all six pages, charts, calculators, 50 precomputed tickers) built from a real account. Dollar amounts and share counts are scaled; percentages and market prices are real. Analyzing new tickers and live refresh need the local server (`./serve.sh`).
+**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the React app with every page (home, benchmarks, compare, dip buying, re-orient, trades) built from a real account. Dollar amounts and share counts are scaled 10×; percentages and market prices are real. It's a static snapshot: live quotes, Refresh and analyzing tickers outside the 50 precomputed ones need the local server (`npm run dev`). The classic single-page report is at [/pecunia/v1/](https://raghav64.github.io/pecunia/v1/).
 
 ![Home](docs/screens/report-home.png)
 
@@ -84,7 +84,7 @@ npm run build && npm start  # production: one server on http://127.0.0.1:8787
 
 ./serve.sh                  # v1 single-page report with "compare any ticker" and Refresh
 uv run python scripts/shadow.py COST NVDA BRK.B    # shadow analysis from the terminal
-uv run python scripts/make_demo.py                 # rebuild the scaled public demo in docs/
+./scripts/build_pages.sh                           # rebuild the scaled public demo in docs/ (React app + JSON snapshots + v1)
 ```
 
 Your data stays local: `data/`, `build/` and the generated report are git-ignored.
@@ -100,7 +100,7 @@ scripts/        pipeline (fetch → analyze → report), v1 server, demo builder
 server/         v2 Node API (Hono): live quotes, positions, SSE stream, refresh jobs
 web/            v2 React app (Vite, Tailwind, TanStack Query, Recharts)
 config/         shared instrument → sector map
-docs/           public demo build (GitHub Pages) + screenshots
+docs/           public demo (GitHub Pages): static React build, api/ JSON snapshots, v1/ report, screenshots
 assets/figma/   dashboard redesign mocks
 system-design/  HLD, components, request flows, API guide
 run.sh          full refresh   ·   serve.sh   local app

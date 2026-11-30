@@ -53,7 +53,7 @@ flowchart LR
     RF[refresh.py<br/>pipeline runner]
     SV[serve.py<br/>127.0.0.1:8765]
     HTML[portfolio-report.html<br/>single-page app]
-    DEMO[make_demo.py → docs/index.html<br/>GitHub Pages]
+    DEMO[build_pages.sh → docs/<br/>GitHub Pages]
   end
 
   B((Browser))
@@ -123,5 +123,5 @@ What changes in v2: a live home screen (value, S&P/Nasdaq today, watchlist, posi
 | **Local v2 app** | `npm run dev` or `npm run build && npm start` | Live home, SSE updates, Refresh, any-ticker | Real (`data/`) |
 | **Local live** | `./serve.sh` | Any-ticker compare, Refresh | Real (`data/`) |
 | **Local file** | open `portfolio-report.html` | None (precomputed only) | Real |
-| **Public demo** | `make_demo.py` → `docs/` → GitHub Pages | None (explains how to run locally) | Scaled copy (`build/demo-data/`) |
+| **Public demo** | `build_pages.sh` → `docs/` → GitHub Pages: static React build reading JSON snapshots of every API response | None (frozen snapshot; Refresh hidden, Compare limited to precomputed tickers) | Scaled copy (`build/demo-data/`) |
 | **Public demo + API** (option) | Pages + small API host (Render/Fly) | Any-ticker compare on demo data, **no** Refresh/broker keys | Scaled |
