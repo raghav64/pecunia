@@ -52,7 +52,7 @@ def sync_item(db: sqlite3.Connection, item: dict) -> dict:
     row = db.execute("select cursor from items where item_id=?", (iid,)).fetchone()
     start = row[0] if row else None
     for _ in range(3):
-        cursor, added, modified, removed, accounts, status, restarted = start, [], [], [], [], None, False
+        cursor, added, modified, removed, accounts, status, restarted = start, [], [], [], {}, None, False
         while True:
             body = {"access_token": item["access_token"], "count": 500, "options": {"include_personal_finance_category": True}}
             if cursor:
@@ -65,7 +65,8 @@ def sync_item(db: sqlite3.Connection, item: dict) -> dict:
                 restarted = True  # data changed mid-pagination: restart from the last committed cursor
                 break
             added += r["added"]; modified += r["modified"]; removed += r["removed"]
-            accounts = r.get("accounts") or accounts
+            for a in r.get("accounts") or []:  # only accounts with transactions on this page
+                accounts[a["account_id"]] = a
             status = r.get("transactions_update_status")
             cursor = r["next_cursor"]
             if not r["has_more"]:
@@ -75,12 +76,17 @@ def sync_item(db: sqlite3.Connection, item: dict) -> dict:
         time.sleep(2)
     else:
         raise RuntimeError("Plaid kept updating during the sync; try again shortly")
+    try:  # the full card list (and balances), including cards with no new transactions
+        for a in call(env, "/accounts/get", {"access_token": item["access_token"]})["accounts"]:
+            accounts[a["account_id"]] = a
+    except PlaidError as e:
+        print(f"  (couldn't refresh the card list: {e})")
     with db:  # one transaction: rows + cursor commit together
         for t in added + modified:
             upsert(db, iid, t)
         for t in removed:
             db.execute("delete from transactions where transaction_id=?", (t["transaction_id"],))
-        for a in accounts:
+        for a in accounts.values():
             b = a.get("balances") or {}
             db.execute("insert or replace into accounts values (?,?,?,?,?,?,?,?,?,?)", (
                 a["account_id"], iid, item.get("institution"), a.get("name"), a.get("official_name"), a.get("mask"),
