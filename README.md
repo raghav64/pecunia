@@ -123,7 +123,14 @@ Copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json` and Claude Code get
 
 Whatever a tool returns becomes part of your conversation with the model; the raw data stays on your machine.
 
-**In the app:** the Spending page has an **Ask about your spending** box that uses the same tools. The Node server connects to `pecunia_mcp.py` as an MCP client, gives its read-only tools (not `add_category_rule`) to Claude Opus 5.5 through the Anthropic API, runs the lookups Claude asks for, and streams the answer and each lookup back to the page. It needs `ANTHROPIC_API_KEY` in `.env`; each question costs a few cents, shown under the answer.
+**In the app:** the Spending page has an **Ask about your spending** box that uses the same tools. The Node server connects to `pecunia_mcp.py` as an MCP client, gives its read-only tools to a model, runs the lookups the model asks for, and streams the answer and each lookup back to the page. Choose the model in `.env`:
+
+| Setting | Model | Cost | Tools offered |
+|---|---|---|---|
+| `GEMINI_API_KEY` (takes priority; `GEMINI_MODEL` defaults to `gemini-flash-latest`) | Google Gemini | Free tier (daily request limits). Google may use free-tier prompts to improve its products, and human reviewers may read them. | Spending lookups only: no card balances or limits, no investing figures |
+| `ANTHROPIC_API_KEY` | Claude Opus 5.5 | A few cents per question (shown under each answer) | Every read-only tool |
+
+Set `ASK_PROVIDER=anthropic` or `ASK_PROVIDER=gemini` to force one. The write tool `add_category_rule` is never offered in the app.
 
 ## System design
 

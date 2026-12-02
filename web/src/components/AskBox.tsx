@@ -6,7 +6,7 @@ import { STATIC, api } from "../lib/api";
 type ToolCall = { id: string; name: string; input: Record<string, unknown>; status: "running" | "ok" | "error" };
 type Usage = { input: number; output: number; rounds: number; model: string };
 type QA = { q: string; answer: string; tools: ToolCall[]; error?: string; usage?: Usage; pending: boolean };
-type Status = { configured: boolean; model: string; tools: string[] | { error: string } };
+type Status = { configured: boolean; provider: "gemini" | "anthropic"; model: string; tools: string[] | { error: string } };
 
 const SUGGESTIONS = [
   "How much did I spend last month, and on what?",
@@ -56,8 +56,8 @@ export default function AskBox() {
       <section className="card flex items-start gap-3 px-6 py-4 text-[13px] text-tx-2">
         <Sparkles size={18} className="mt-0.5 text-orange" />
         <div>
-          <b className="text-tx">Ask about your spending</b> needs an Anthropic API key. Add <code className="num rounded bg-raised px-1">ANTHROPIC_API_KEY=…</code> to <code className="num rounded bg-raised px-1">.env</code> (from console.anthropic.com) and restart the server.
-          Each question costs a few cents; only the figures that answer it are sent to the API.
+          <b className="text-tx">Ask about your spending</b> needs a model API key. Add <code className="num rounded bg-raised px-1">GEMINI_API_KEY=…</code> (free, from aistudio.google.com)
+          or <code className="num rounded bg-raised px-1">ANTHROPIC_API_KEY=…</code> to <code className="num rounded bg-raised px-1">.env</code> and restart the server. Only the figures that answer each question are sent.
         </div>
       </section>
     );
@@ -135,7 +135,7 @@ export default function AskBox() {
                 {t.error && <p className="text-xs text-neg">{t.error}</p>}
                 {t.usage && (
                   <p className="num text-[10.5px] text-tx-3">
-                    {t.usage.model}{t.usage.model !== status.data?.model && " (fallback)"} · {t.tools.length} lookup{t.tools.length === 1 ? "" : "s"} · {(t.usage.input + t.usage.output).toLocaleString()} tokens{cost != null && ` · ≈$${cost.toFixed(3)}`}
+                    {t.usage.model}{status.data?.provider === "anthropic" && t.usage.model !== status.data.model && " (fallback)"} · {t.tools.length} lookup{t.tools.length === 1 ? "" : "s"} · {(t.usage.input + t.usage.output).toLocaleString()} tokens{status.data?.provider === "gemini" ? " · free tier" : cost != null && ` · ≈$${cost.toFixed(3)}`}
                   </p>
                 )}
               </div>
@@ -162,7 +162,11 @@ export default function AskBox() {
           <button disabled={!q.trim()} className="flex items-center gap-1.5 rounded-full bg-sel px-4 py-2.5 text-[13px] font-medium text-sel-tx disabled:opacity-40">Ask <CornerDownLeft size={13} /></button>
         )}
       </form>
-      <p className="mt-2 text-[10.5px] text-tx-3">Answered by Claude using read-only lookups on this Mac; only the figures needed for each answer are sent to the Anthropic API.</p>
+      <p className="mt-2 text-[10.5px] text-tx-3">
+        {status.data?.provider === "gemini"
+          ? <>Answered by {status.data.model} (Google Gemini, free tier) using read-only lookups on this Mac. The merchants, amounts and dates needed for each answer go to Google, which may use free-tier prompts to improve its products; human reviewers may read them. Card balances, limits and investing figures are never sent.</>
+          : <>Answered by Claude using read-only lookups on this Mac; only the figures needed for each answer are sent to the Anthropic API.</>}
+      </p>
     </section>
   );
 }

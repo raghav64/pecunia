@@ -15,9 +15,8 @@ import { allocation, history, positions, summary } from "./portfolio.js";
 import { bus, currentJob, startRefresh, type JobState } from "./jobs.js";
 import { benchmarks } from "./benchmarks.js";
 import { shadowList, shadowSeries, tradeData } from "./analysis.js";
-import { ask, askConfigured, askTools, type AskEvent, type Turn } from "./ask.js";
+import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Turn } from "./ask.js";
 import { stream as honoStream } from "hono/streaming";
-import Anthropic from "@anthropic-ai/sdk";
 import { configured, exchange, linkToken, plaidEnv, publicItems, removeItem, syncSpending } from "./plaid.js";
 
 export const app = new Hono();
@@ -112,10 +111,10 @@ app.delete("/api/plaid/items/:id", requireAppHeader, async (c) => {
 // Ask: questions about spending, answered by Claude with the pecunia MCP tools. Streams NDJSON AskEvents.
 app.get("/api/ask/status", async (c) => {
   const tools = await askTools().catch((e) => ({ error: String(e?.message ?? e) }));
-  return c.json({ configured: askConfigured(), model: "claude-opus-5-5", tools });
+  return c.json({ configured: askConfigured(), provider: provider(), model: askModel(), tools });
 });
 app.post("/api/ask", requireAppHeader, async (c) => {
-  if (!askConfigured()) return c.json({ error: { code: "NOT_CONFIGURED", message: "Add ANTHROPIC_API_KEY to .env and restart the server" } }, 503);
+  if (!askConfigured()) return c.json({ error: { code: "NOT_CONFIGURED", message: "Add GEMINI_API_KEY (or ANTHROPIC_API_KEY) to .env and restart the server" } }, 503);
   const body = await c.req.json().catch(() => ({}));
   const question = typeof body.question === "string" ? body.question.trim().slice(0, 2000) : "";
   if (!question) return c.json({ error: { code: "BAD_REQUEST", message: "question required" } }, 400);
@@ -130,10 +129,7 @@ app.post("/api/ask", requireAppHeader, async (c) => {
     try {
       await ask(question, history, emit, ctrl.signal);
     } catch (e) {
-      const message = e instanceof Anthropic.AuthenticationError ? "The Anthropic API key was rejected: check ANTHROPIC_API_KEY in .env"
-        : e instanceof Anthropic.RateLimitError ? "Rate limited by the Anthropic API: try again in a moment"
-        : e instanceof Anthropic.APIError ? `Anthropic API error ${e.status}: ${e.message}`
-        : `Couldn't answer: ${(e as Error)?.message ?? e}`;
+      const message = askErrorMessage(e);
       if (!ctrl.signal.aborted) emit({ type: "error", message });
     }
   });

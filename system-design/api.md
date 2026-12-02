@@ -115,8 +115,8 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/ask/status` | `{configured, model, tools[]}`: whether `ANTHROPIC_API_KEY` is set, and the MCP tools the chat can use (connects to `pecunia_mcp.py` if needed) |
-| `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Claude Opus 5.5 with medium effort and server-side refusal fallback; up to 8 tool rounds. Needs `X-Pecunia: 1`; returns `503` without an API key |
+| `GET /api/ask/status` | `{configured, provider, model, tools[]}`: the active provider (`gemini` when `GEMINI_API_KEY` is set, else `anthropic`; override with `ASK_PROVIDER`), and the MCP tools it gets. Gemini gets no `list_cards` or `cash_flow`; neither gets `add_category_rule` |
+| `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Gemini (`GEMINI_MODEL`, default `gemini-flash-latest`) or Claude Opus 5.5 (medium effort, server-side refusal fallback); up to 8 tool rounds. Needs `X-Pecunia: 1`; `503` without a key; quota and key errors come back as friendly `error` events |
 
 **Background positions pull** (`server/src/autopull.ts`, no endpoint): runs `fetch_positions.py` at startup when the snapshot is over an hour old, and every 15 minutes during US market hours. It skips while a refresh job is running, is off for demo data, and can be disabled with `PECUNIA_AUTO_POSITIONS=0`.
 
