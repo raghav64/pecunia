@@ -2,22 +2,23 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ChevronRight, CreditCard, Link2, RefreshCw, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { STATIC, api } from "../lib/api";
 import { longDate, money, plainPct, signedMoney } from "../lib/format";
 import { Kpi, Section, Segmented, Skeleton, axisTick } from "../components/ui";
 
 type Item = { item_id: string; institution: string; env: string; created: string };
 type Status = { configured: boolean; env: string; items: Item[] };
-type Txn = { id: string; date: string; name: string; merchant: string; amount: number; category: string; excluded: boolean; pending: boolean; account: string; plaid: string | null; logo: string | null };
-type Month = { m: string; total: number; refunds: number; n: number; byCategory: Record<string, number>; topMerchants: Record<string, number> };
+export type Txn = { id: string; date: string; name: string; merchant: string; amount: number; category: string; excluded: boolean; pending: boolean; account: string; plaid: string | null; logo: string | null };
+export type Month = { m: string; total: number; refunds: number; n: number; byCategory: Record<string, number>; topMerchants: Record<string, number> };
 type Sub = { merchant: string; account: string; period: string; amount: number; perYear: number; count: number; first: string; last: string; active: boolean; category: string; logo: string | null; priceChange: number; priceChangeDate: string | null };
-type SpendingT = {
+export type SpendingT = {
   generated: string; items: { item_id: string; institution: string; last_sync: string | null; status: string | null }[];
   accounts: { id: string; institution: string; name: string; mask: string; type: string; subtype: string; balance: number | null; limit: number | null }[];
   months: Month[]; subscriptions: Sub[]; unusual: { id: string; times: number; basis: string; typical: number }[]; transactions: Txn[]; rules: number;
 };
 
-const mlab = (m: string, year = true) => new Date(m + "-15T12:00:00").toLocaleDateString("en-US", year ? { month: "short", year: "numeric" } : { month: "short" });
+export const mlab = (m: string, year = true) => new Date(m + "-15T12:00:00").toLocaleDateString("en-US", year ? { month: "short", year: "numeric" } : { month: "short" });
 const RANGES = [["12", "12 months"], ["24", "24 months"]] as const;
 const CAT_SORTS = [["spent", "Spent"], ["change", "vs usual"], ["name", "A–Z"]] as const;
 const TX_SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Largest first"], ["low", "Smallest first"], ["merchant", "Merchant A–Z"]] as const;
@@ -87,7 +88,7 @@ export default function Spending() {
     <div className="mx-auto max-w-[1320px] space-y-5 px-12 pb-12 pt-9">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Spending</h1>
+          <h1 className="flex items-baseline gap-3 text-2xl font-semibold tracking-tight">Spending <Link to="/analysis/spending-trends" className="text-[13px] font-medium text-orange">Trends & deep dives →</Link></h1>
           <p className="mt-1 text-[13px] text-tx-2">Every credit card in one place, categorized month by month. Read-only through Plaid; transactions are stored only on {STATIC ? "your own machine" : "this Mac"}.</p>
         </div>
       </header>

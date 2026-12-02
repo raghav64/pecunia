@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChartLine, Compass, CreditCard, House, Menu, Moon, RefreshCw, Search, Sun, Table2, TrendingDown, type LucideIcon } from "lucide-react";
+import { ChartColumn, ChartLine, Compass, CreditCard, House, Menu, Moon, RefreshCw, Search, Sun, Table2, TrendingDown, type LucideIcon } from "lucide-react";
 import { ANALYSES } from "../App";
 import RefreshPanel from "./RefreshPanel";
 import { STATIC } from "../lib/api";
 import type { useTheme } from "../lib/theme";
 
-const ICONS: Record<string, LucideIcon> = { benchmarks: ChartLine, compare: Search, dips: TrendingDown, sectors: Compass, spending: CreditCard, data: Table2 };
+const ICONS: Record<string, LucideIcon> = { benchmarks: ChartLine, compare: Search, dips: TrendingDown, sectors: Compass, spending: CreditCard, "spending-trends": ChartColumn, data: Table2 };
 
 function RailButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick?: () => void; children: React.ReactNode }) {
   return (

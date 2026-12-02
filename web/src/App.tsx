@@ -7,6 +7,7 @@ import Dips from "./pages/Dips";
 import Sectors from "./pages/Sectors";
 import Data from "./pages/Data";
 import Spending from "./pages/Spending";
+import SpendingTrends from "./pages/SpendingTrends";
 import { useTheme } from "./lib/theme";
 import { STATIC } from "./lib/api";
 
@@ -16,6 +17,7 @@ export const ANALYSES = [
   { slug: "dips", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
   { slug: "sectors", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
   { slug: "spending", title: "Spending", desc: "Every card, categorized month by month", page: Spending },
+  { slug: "spending-trends", title: "Spending trends", desc: "Category trends, year over year, days, cards, merchants", page: SpendingTrends },
   { slug: "data", title: "Trades & data", desc: "Every trade, method, reconciliation", page: Data },
 ] as const;
 
