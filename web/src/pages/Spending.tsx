@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CreditCard, Link2, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronRight, CreditCard, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { STATIC, api } from "../lib/api";
 import { longDate, money, plainPct, signedMoney } from "../lib/format";
 import { Kpi, Section, Segmented, Skeleton, axisTick } from "../components/ui";
@@ -19,6 +19,21 @@ type SpendingT = {
 
 const mlab = (m: string, year = true) => new Date(m + "-15T12:00:00").toLocaleDateString("en-US", year ? { month: "short", year: "numeric" } : { month: "short" });
 const RANGES = [["12", "12 months"], ["24", "24 months"]] as const;
+const CAT_SORTS = [["spent", "Spent"], ["change", "vs usual"], ["name", "A–Z"]] as const;
+const TX_SORTS = [["new", "Newest first"], ["old", "Oldest first"], ["high", "Largest first"], ["low", "Smallest first"], ["merchant", "Merchant A–Z"]] as const;
+type TxSort = (typeof TX_SORTS)[number][0];
+const sortTx = (rows: Txn[], by: TxSort) => [...rows].sort((a, b) =>
+  by === "new" ? b.date.localeCompare(a.date) : by === "old" ? a.date.localeCompare(b.date) :
+  by === "high" ? b.amount - a.amount : by === "low" ? a.amount - b.amount : a.merchant.localeCompare(b.merchant) || b.date.localeCompare(a.date));
+
+function Select<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}
+      className="rounded-full border border-line-strong bg-card px-3 py-1.5 text-xs text-tx outline-none hover:border-orange focus:border-orange">
+      {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+    </select>
+  );
+}
 
 // ---- Plaid Link (loaded from Plaid's CDN only when you click Connect) ----
 let plaidJs: Promise<any> | null = null;
@@ -160,7 +175,6 @@ function Body({ sp }: { sp: SpendingT }) {
   const [range, setRange] = useState<"12" | "24">("12");
   const months = sp.months.slice(-Number(range));
   const [sel, setSel] = useState(sp.months[sp.months.length - 1].m);
-  const [cat, setCat] = useState<string | null>(null);
   const cur = sp.months.find((m) => m.m === sel) ?? sp.months[sp.months.length - 1];
   const i = sp.months.indexOf(cur);
   const prev = sp.months[i - 1];
@@ -209,40 +223,43 @@ function Body({ sp }: { sp: SpendingT }) {
       </Section>
 
       <div className="grid grid-cols-[1fr_400px] items-start gap-5">
-        <Categories sp={sp} cur={cur} trailing={trailing} active={cat} onPick={(c) => setCat(c === cat ? null : c)} />
+        <Categories sp={sp} cur={cur} trailing={trailing} />
         <Section title={`Top merchants · ${mlab(cur.m)}`}>
           <Merchants cur={cur} />
         </Section>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-5">
-        <Subscriptions subs={sp.subscriptions} />
-        <Unusual sp={sp} />
-      </div>
-
-      <Transactions sp={sp} month={cur.m} cat={cat} onClearCat={() => setCat(null)} />
+      <Subscriptions subs={sp.subscriptions} />
+      <Transactions sp={sp} month={cur.m} />
+      <Unusual sp={sp} />
     </>
   );
 }
 
-function Categories({ sp, cur, trailing, active, onPick }: { sp: SpendingT; cur: Month; trailing: Month[]; active: string | null; onPick: (c: string) => void }) {
+function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing: Month[] }) {
+  const [sort, setSort] = useState<(typeof CAT_SORTS)[number][0]>("spent");
+  const [open, setOpen] = useState<string | null>(null);
+  const [txSort, setTxSort] = useState<TxSort>("high");
+  useEffect(() => setOpen(null), [cur.m]);
   const last12 = sp.months.slice(Math.max(0, sp.months.indexOf(cur) - 11), sp.months.indexOf(cur) + 1);
+  const monthTx = useMemo(() => sp.transactions.filter((t) => t.date.startsWith(cur.m) && !t.excluded && !t.pending), [sp, cur.m]);
   const cats = Object.keys({ ...Object.fromEntries(trailing.flatMap((m) => Object.keys(m.byCategory).map((c) => [c, 0]))), ...cur.byCategory })
     .map((c) => {
       const v = cur.byCategory[c] ?? 0;
       const a = trailing.length ? trailing.reduce((s, m) => s + (m.byCategory[c] ?? 0), 0) / trailing.length : null;
-      return { c, v, a, spark: last12.map((m) => ({ m: m.m, v: m.byCategory[c] ?? 0 })) };
+      return { c, v, a, d: a == null ? null : v - a, spark: last12.map((m) => ({ m: m.m, v: m.byCategory[c] ?? 0 })) };
     })
     .filter((r) => Math.abs(r.v) >= 1 || (r.a ?? 0) >= 20)
-    .sort((x, y) => y.v - x.v);
+    .sort((x, y) => sort === "name" ? x.c.localeCompare(y.c) : sort === "change" ? (y.d ?? -Infinity) - (x.d ?? -Infinity) : y.v - x.v);
   const max = Math.max(...cats.map((r) => r.v), 1);
   return (
-    <Section title={`Categories · ${mlab(cur.m)}`} sub="Compared with your average over the 6 months before. Click a category to list its transactions below.">
+    <Section title={`Categories · ${mlab(cur.m)}`} sub="Compared with your average over the 6 months before. Click a category to see its transactions."
+      right={<Segmented size="sm" value={sort} options={CAT_SORTS} onChange={setSort} />}>
       <table className="w-full text-[13px]">
         <thead>
           <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
             <th className="pb-2 text-left font-medium">CATEGORY</th>
-            <th className="w-[34%] pb-2" />
+            <th className="w-[30%] pb-2" />
             <th className="pb-2 text-right font-medium">SPENT</th>
             <th className="pb-2 text-right font-medium">VS USUAL</th>
             <th className="pb-2 pl-4 text-left font-medium">12 MONTHS</th>
@@ -250,14 +267,18 @@ function Categories({ sp, cur, trailing, active, onPick }: { sp: SpendingT; cur:
         </thead>
         <tbody>
           {cats.map((r) => {
-            const d = r.a == null ? null : r.v - r.a;
-            const big = d != null && r.a != null && Math.abs(d) > Math.max(40, 0.3 * r.a);
-            return (
-              <tr key={r.c} onClick={() => onPick(r.c)} className={`cursor-pointer border-b border-line last:border-0 hover:bg-raised/50 ${active === r.c ? "bg-raised/60" : ""}`}>
-                <td className="py-2 font-medium">{r.c}</td>
+            const big = r.d != null && r.a != null && Math.abs(r.d) > Math.max(40, 0.3 * r.a);
+            const isOpen = open === r.c;
+            const tx = isOpen ? sortTx(monthTx.filter((t) => t.category === r.c), txSort) : [];
+            return [
+              <tr key={r.c} onClick={() => setOpen(isOpen ? null : r.c)} aria-expanded={isOpen}
+                className={`cursor-pointer border-b border-line hover:bg-raised/50 ${isOpen ? "bg-raised/60" : ""}`}>
+                <td className="py-2 font-medium">
+                  <span className="flex items-center gap-1.5"><ChevronRight size={14} className={`text-tx-3 transition-transform ${isOpen ? "rotate-90" : ""}`} />{r.c}</span>
+                </td>
                 <td className="px-3 py-2"><div className="h-2 rounded-full bg-chart" style={{ width: `${Math.max(0, (r.v / max) * 100)}%`, opacity: 0.8 }} /></td>
                 <td className="num py-2 text-right">{money(r.v)}</td>
-                <td className={`num py-2 text-right ${big ? (d! > 0 ? "text-neg" : "text-pos") : "text-tx-2"}`}>{d == null ? "–" : Math.abs(d) < 1 ? "same" : signedMoney(d)}</td>
+                <td className={`num py-2 text-right ${big ? (r.d! > 0 ? "text-neg" : "text-pos") : "text-tx-2"}`}>{r.d == null ? "–" : Math.abs(r.d) < 1 ? "same" : signedMoney(r.d)}</td>
                 <td className="py-1 pl-4">
                   <div className="h-7 w-28">
                     <ResponsiveContainer>
@@ -265,8 +286,32 @@ function Categories({ sp, cur, trailing, active, onPick }: { sp: SpendingT; cur:
                     </ResponsiveContainer>
                   </div>
                 </td>
-              </tr>
-            );
+              </tr>,
+              isOpen && (
+                <tr key={r.c + "-tx"} className="border-b border-line bg-raised/30">
+                  <td colSpan={5} className="px-4 pb-3 pt-2">
+                    <div className="mb-2 flex items-center justify-between text-xs text-tx-2">
+                      <span>{tx.length} transaction{tx.length === 1 ? "" : "s"} in {r.c} · {mlab(cur.m)}{r.a != null && ` · usually ${money(r.a)}/mo`}</span>
+                      <Select label="Sort transactions" value={txSort} options={TX_SORTS} onChange={setTxSort} />
+                    </div>
+                    {tx.length === 0 ? <p className="text-xs text-tx-3">No posted transactions this month.</p> : (
+                      <table className="w-full text-[12.5px]">
+                        <tbody>
+                          {tx.map((t) => (
+                            <tr key={t.id} className="border-t border-line/60">
+                              <td className="num w-14 py-1.5 text-tx-2">{t.date.slice(5)}</td>
+                              <td className="py-1.5"><div className="flex items-center gap-2">{t.logo ? <img src={t.logo} alt="" className="size-4 rounded" /> : <span className="size-4 rounded bg-raised" />}<span className="truncate">{t.merchant}</span></div></td>
+                              <td className="py-1.5 text-tx-2">{t.account}</td>
+                              <td className={`num py-1.5 text-right ${t.amount < 0 ? "text-pos" : ""}`}>{t.amount < 0 ? `+${money(-t.amount, 2)}` : money(t.amount, 2)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </td>
+                </tr>
+              ),
+            ];
           })}
         </tbody>
       </table>
@@ -336,22 +381,28 @@ function Unusual({ sp }: { sp: SpendingT }) {
   );
 }
 
-function Transactions({ sp, month, cat, onClearCat }: { sp: SpendingT; month: string; cat: string | null; onClearCat: () => void }) {
+function Transactions({ sp, month }: { sp: SpendingT; month: string }) {
   const [q, setQ] = useState("");
-  const [scope, setScope] = useState<"month" | "all">("month");
+  const [m, setM] = useState<string>(month);
+  const [cat, setCat] = useState("all");
+  const [sort, setSort] = useState<TxSort>("new");
   const [showExcluded, setShowExcluded] = useState(false);
-  const rows = sp.transactions.filter((t) =>
-    (scope === "all" || t.date.startsWith(month)) && (!cat || t.category === cat) && (showExcluded || !t.excluded) &&
-    (!q || `${t.merchant} ${t.name} ${t.category} ${t.account}`.toLowerCase().includes(q.toLowerCase())));
+  useEffect(() => setM(month), [month]); // follow the month picked on the chart
+  const monthOpts = useMemo(() => [["all", "All time"] as const, ...[...sp.months].reverse().map((x) => [x.m, mlab(x.m)] as const)], [sp]);
+  const catOpts = useMemo(() => [["all", "All categories"] as const, ...[...new Set(sp.transactions.map((t) => t.category))].sort().map((c) => [c, c] as const)], [sp]);
+  const rows = sortTx(sp.transactions.filter((t) =>
+    (m === "all" || t.date.startsWith(m)) && (cat === "all" || t.category === cat) && (showExcluded || !t.excluded) &&
+    (!q || `${t.merchant} ${t.name} ${t.category} ${t.account}`.toLowerCase().includes(q.toLowerCase()))), sort);
   const total = rows.filter((t) => !t.excluded && !t.pending).reduce((s, t) => s + t.amount, 0);
   return (
-    <Section title="Transactions" sub={`${rows.length.toLocaleString()} shown · ${money(total)} spent${cat ? ` in ${cat}` : ""}`}
+    <Section title="Transactions" sub={`${rows.length.toLocaleString()} shown · ${money(total)} spent${cat !== "all" ? ` in ${cat}` : ""}${m !== "all" ? ` in ${mlab(m)}` : ""}`}
       right={
         <div className="flex flex-wrap items-center gap-2">
-          {cat && <button onClick={onClearCat} className="rounded-full bg-orange/15 px-3 py-1 text-xs font-medium text-orange">{cat} ✕</button>}
-          <Segmented size="sm" value={scope} options={[["month", mlab(month)], ["all", "All time"]] as const} onChange={setScope} />
+          <Select label="Month" value={m} options={monthOpts} onChange={setM} />
+          <Select label="Category" value={cat} options={catOpts} onChange={setCat} />
+          <Select label="Sort" value={sort} options={TX_SORTS} onChange={setSort} />
           <label className="flex items-center gap-1.5 text-xs text-tx-2"><input type="checkbox" checked={showExcluded} onChange={(e) => setShowExcluded(e.target.checked)} /> payments & transfers</label>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-44 rounded-full border border-line-strong bg-transparent px-3 py-1.5 text-xs outline-none placeholder:text-tx-3 focus:border-orange" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="w-40 rounded-full border border-line-strong bg-transparent px-3 py-1.5 text-xs outline-none placeholder:text-tx-3 focus:border-orange" />
         </div>
       }>
       <div className="max-h-[560px] overflow-auto">
@@ -363,7 +414,7 @@ function Transactions({ sp, month, cat, onClearCat }: { sp: SpendingT; month: st
           <tbody>
             {rows.slice(0, 500).map((t) => (
               <tr key={t.id} className={`border-b border-line last:border-0 ${t.excluded ? "text-tx-3" : ""}`}>
-                <td className="num whitespace-nowrap py-1.5 pr-3 text-tx-2">{t.date.slice(5)}</td>
+                <td className="num whitespace-nowrap py-1.5 pr-3 text-tx-2">{m === "all" ? t.date : t.date.slice(5)}</td>
                 <td className="py-1.5 pr-3">
                   <div className="flex items-center gap-2">
                     {t.logo ? <img src={t.logo} alt="" className="size-5 rounded" /> : <span className="size-5 rounded bg-raised" />}
@@ -378,7 +429,7 @@ function Transactions({ sp, month, cat, onClearCat }: { sp: SpendingT; month: st
             ))}
           </tbody>
         </table>
-        {rows.length > 500 && <p className="pt-2 text-xs text-tx-3">Showing the latest 500. Narrow with search or a category.</p>}
+        {rows.length > 500 && <p className="pt-2 text-xs text-tx-3">Showing the first 500. Narrow with the filters or search.</p>}
       </div>
     </Section>
   );
