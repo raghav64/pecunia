@@ -1,7 +1,7 @@
 """One-shot pipeline used by ./run.sh and the app's Refresh button.
 
   Webull orders + positions (read-only) → rebuild analysis → re-run every saved shadow ticker
-  → dip analysis → sector lab → regenerate portfolio-report.html
+  → dip analysis → sector lab → regenerate portfolio-report.html → (if cards are linked) Plaid sync + spending
 
 Usage: uv run python scripts/refresh.py [--prices-only] [EXTRA TICKERS...]
   --prices-only   skip Webull; re-pull prices and rebuild from the orders already on disk
@@ -14,6 +14,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from envfile import load_env  # scripts/ is on sys.path when run as a script
+
+load_env()  # WEBULL_* / PLAID_* from the project .env (.env wins over the shell)
 
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
@@ -39,6 +43,10 @@ def main() -> int:
               ("Analyzing dip buying", py + [str(S / "dip_analysis.py")]),
               ("Scoring sectors and picks", py + [str(S / "sector_lab.py")]),
               ("Building the report", py + [str(S / "build_report.py")])]
+    if (ROOT / "data" / "plaid" / "items.json").exists():  # cards linked on the Spending page
+        if not prices_only:
+            steps.append(("Syncing card transactions from Plaid", py + [str(S / "fetch_transactions.py")]))
+        steps.append(("Analyzing spending", py + [str(S / "spending_analysis.py")]))
 
     env = {**os.environ, "PRICE_MAX_AGE": "600", "PYTHONUNBUFFERED": "1"}  # prices older than 10 min are refetched
     t0 = time.time()

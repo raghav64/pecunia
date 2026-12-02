@@ -15,6 +15,7 @@ import { allocation, history, positions, summary } from "./portfolio.js";
 import { bus, currentJob, startRefresh, type JobState } from "./jobs.js";
 import { benchmarks } from "./benchmarks.js";
 import { shadowList, shadowSeries, tradeData } from "./analysis.js";
+import { configured, exchange, linkToken, plaidEnv, publicItems, removeItem, syncSpending } from "./plaid.js";
 
 export const app = new Hono();
 if (!IS_PROD) app.use("/api/*", logger());
@@ -62,8 +63,8 @@ app.get("/api/trades", (c) => {
   try { return c.json(tradeData()); } catch (e) { return fail(c, e); }
 });
 
-app.get("/api/analysis/:name{benchmarks|dips|sectors}", (c) => {
-  const file = { benchmarks: "analysis.json", dips: "dips.json", sectors: "sectors.json" }[c.req.param("name") as "dips"];
+app.get("/api/analysis/:name{benchmarks|dips|sectors|spending}", (c) => {
+  const file = { benchmarks: "analysis.json", dips: "dips.json", sectors: "sectors.json", spending: "spending.json" }[c.req.param("name") as "dips"];
   const j = readJson(join(DATA, file));
   return j ? c.json(j) : c.json({ error: { code: "NOT_BUILT", message: "run ./run.sh first" } }, 404);
 });
@@ -82,6 +83,27 @@ app.get("/api/shadow/:t", async (c) => {
   });
   const fresh = readJson<any>(file);
   return code === 0 && fresh ? c.json(fresh) : c.json({ error: { code: "SHADOW_FAILED", message: `couldn't analyze ${t}` } }, 502);
+});
+
+// Plaid: card linking + transaction sync. Every state-changing call needs the app header.
+app.get("/api/plaid/status", (c) => c.json({ configured: configured(), env: plaidEnv(), items: publicItems() }));
+app.post("/api/plaid/link-token", requireAppHeader, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  try { return c.json(await linkToken(typeof body.itemId === "string" ? body.itemId : undefined)); } catch (e) { return fail(c, e); }
+});
+app.post("/api/plaid/exchange", requireAppHeader, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body.publicToken !== "string") return c.json({ error: { code: "BAD_REQUEST", message: "publicToken required" } }, 400);
+  try {
+    const r = await exchange(body.publicToken, body.institution);
+    return c.json({ ...r, sync: await syncSpending() });
+  } catch (e) { return fail(c, e); }
+});
+app.post("/api/plaid/sync", requireAppHeader, async (c) => {
+  try { return c.json(await syncSpending()); } catch (e) { return fail(c, e); }
+});
+app.delete("/api/plaid/items/:id", requireAppHeader, async (c) => {
+  try { await removeItem(c.req.param("id")!); return c.json({ ok: true, sync: await syncSpending() }); } catch (e) { return fail(c, e); }
 });
 
 app.get("/api/settings", (c) => c.json(getSettings()));

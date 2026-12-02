@@ -17,6 +17,10 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from envfile import load_env  # scripts/ is on sys.path when run as a script
+
+load_env()  # WEBULL_* / PLAID_* from the project .env (.env wins over the shell)
+
 os.environ.setdefault("WEBULL_REGION_ID", "us")
 os.environ.setdefault("WEBULL_ENVIRONMENT", "prod")
 os.environ.setdefault("WEBULL_TOKEN_DIR", str(Path.home() / ".webull-mcp"))

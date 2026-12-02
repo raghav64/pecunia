@@ -38,6 +38,10 @@ for (const r of ["1W", "1M", "3M", "YTD", "1Y", "ALL"]) write(`portfolio/history
 write("quotes.json", await get(`/api/quotes?symbols=${quoteSyms.join(",")}`));
 write("benchmarks.json", await get("/api/benchmarks"));
 for (const n of ["dips", "sectors"]) write(`analysis/${n}.json`, await get(`/api/analysis/${n}`));
+// Spending: synthetic cards from make_spending_demo.py (no real transactions exist in demo data)
+const spending = await get("/api/analysis/spending");
+write("analysis/spending.json", spending);
+write("plaid/status.json", { configured: true, env: "demo", items: spending.items.map((i: any) => ({ item_id: i.item_id, institution: i.institution, env: "demo", created: i.last_sync })) });
 write("trades.json", await get("/api/trades"));
 write("shadows.json", await get("/api/shadows"));
 write("shadows/series.json", await get(`/api/shadows/series?symbols=${shadows.join(",")}`));

@@ -7,8 +7,12 @@ from __future__ import annotations
 
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+
+from envfile import load_env  # scripts/ is on sys.path when run as a script
+
+load_env()  # WEBULL_* / PLAID_* from the project .env (.env wins over the shell)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from fetch_orders import ROOT, account_id, WebullSDKClient, extract_response_data, load_config, quiet_sdk_logs  # noqa: E402
@@ -44,6 +48,7 @@ def main() -> None:
         sys.exit("no positions returned — keeping the existing snapshot")
     rows = dict(sorted(rows.items(), key=lambda kv: -kv[1][3]))
     snap = {"as_of": datetime.now().strftime("%Y-%m-%d"),
+            "as_of_time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "cash": round(f(bal.get("total_cash_balance")), 2),
             "net_liquidation": round(f(bal.get("total_net_liquidation_value")), 2),
             "market_value": round(f(bal.get("total_market_value")), 2),

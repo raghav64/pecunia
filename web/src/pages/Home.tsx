@@ -60,7 +60,9 @@ function Header() {
           <>
             <span className={`size-2 rounded-full ${s.marketState === "open" ? "bg-pos animate-pulse" : "bg-tx-3"}`} />
             {s.marketState === "open" ? "Live" : "Market closed"}
-            {s.pricesAsOf ? ` · prices ${clock(s.pricesAsOf)}` : ""} · positions {s.positionsAsOf}
+            {s.pricesAsOf ? ` · prices ${clock(s.pricesAsOf)}` : ""} · positions{" "}
+            {s.positionsUpdated && new Date(s.positionsUpdated).toDateString() === new Date().toDateString()
+              ? clock(Date.parse(s.positionsUpdated)) : s.positionsAsOf}
           </>
         )}
       </div>

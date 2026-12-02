@@ -7,7 +7,7 @@ export type Quote = {
 };
 export type Summary = {
   value: number; cash: number; marketValue: number; dayChange: number; dayChangePct: number; unrealizedPnl: number;
-  positionsAsOf: string; pricesAsOf: number | null; marketState: "open" | "closed"; count: number;
+  positionsAsOf: string; positionsUpdated: string | null; pricesAsOf: number | null; marketState: "open" | "closed"; count: number;
   benchmark: null | {
     asOf: string; you: number; spy: number; qqq: number; lead: number; irr: number; irrSpy: number;
     twr: number; twrSpy: number; dd: number; ddSpy: number; netInvested: number;

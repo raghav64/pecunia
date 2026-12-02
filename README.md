@@ -6,7 +6,9 @@
 
 Pecunia pulls your real trade history from Webull (read-only), rebuilds your portfolio day by day, and answers that question honestly. It "shadows" every deposit into the S&P 500, the Nasdaq-100 or any ticker **on the exact same dates, with the exact same amounts**, then compares time-weighted and money-weighted returns.
 
-**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the React app with every page (home, benchmarks, compare, dip buying, re-orient, trades) built from a real account. Dollar amounts and share counts are scaled 10×; percentages and market prices are real. It's a static snapshot: live quotes, Refresh and analyzing tickers outside the 50 precomputed ones need the local server (`npm run dev`). The classic single-page report is at [/pecunia/v1/](https://raghav64.github.io/pecunia/v1/).
+It also pulls every credit card (Amex, Capital One, Citi…) through Plaid and breaks your spending down by month, category and merchant, with subscriptions and unusual charges found automatically.
+
+**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the React app with every page (home, benchmarks, compare, dip buying, re-orient, spending, trades) built from a real account. It's a static snapshot: live quotes, Refresh and analyzing tickers outside the 50 precomputed ones need the local server (`npm run dev`). The Spending tab in the demo uses made-up sample cards and transactions. The classic single-page report is at [/pecunia/v1/](https://raghav64.github.io/pecunia/v1/).
 
 ![Home](docs/screens/report-home.png)
 
@@ -31,6 +33,7 @@ Pecunia uses three measures that do work:
 | **Compare any ticker** | Same shadow analysis for any symbol (run live via the local server) |
 | **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
 | **Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
+| **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, top merchants, subscriptions with price-change alerts, unusual charges, searchable transactions |
 | **Data** | Full trade log, method notes, and a reconciliation of rebuilt share counts against the broker |
 
 <p>
@@ -40,13 +43,17 @@ Pecunia uses three measures that do work:
 
 ## The app (v2): live dashboard
 
-A React dashboard on a small Node API: live portfolio value, the S&P 500 and Nasdaq today, a watchlist, positions marked to live prices, sector allocation and your lead over the S&P 500. It has light and dark themes, an icon rail with an analysis menu, and a Refresh panel that streams progress. Every analysis page (S&P 500 / Nasdaq, Compare any ticker, Dip buying, Re-orient, Trades & data) runs natively in React; type any ticker on Compare and the server runs the analysis live.
+A React dashboard on a small Node API: live portfolio value, the S&P 500 and Nasdaq today, a watchlist, positions marked to live prices, sector allocation and your lead over the S&P 500. It has light and dark themes, an icon rail with an analysis menu, and a Refresh panel that streams progress. Every analysis page (S&P 500 / Nasdaq, Compare any ticker, Dip buying, Re-orient, Spending, Trades & data) runs natively in React; type any ticker on Compare and the server runs the analysis live.
+
+**Staying current:** prices update live every 30 seconds. Share counts are pulled from Webull automatically (read-only, about 5 seconds): at startup if the snapshot is over an hour old, and every 15 minutes during market hours. The ⟳ Refresh button runs the full rebuild (new trades, every analysis, card sync) on demand.
 
 <p>
 <img src="docs/screens/app-home-light.png" width="49%"> <img src="docs/screens/app-home-dark.png" width="49%">
 <img src="docs/screens/app-benchmarks.png" width="49%"> <img src="docs/screens/app-compare.png" width="49%">
 <img src="docs/screens/app-dips.png" width="49%"> <img src="docs/screens/app-sectors.png" width="49%">
 </p>
+
+![Spending (sample data)](docs/screens/app-spending.png)
 
 Design: Figma mocks and tokens in [`assets/figma`](assets/figma) · architecture in [`system-design/`](system-design/README.md).
 
@@ -62,19 +69,24 @@ flowchart LR
   SH --> SL[sector_lab.py]
   BA & SH & DA & SL --> BR[build_report.py] --> R[portfolio-report.html]
   R <--> SV[serve.py · 127.0.0.1<br/>/api/shadow · /api/refresh]
+  P[(Plaid<br/>read-only)] --> FT[fetch_transactions.py<br/>/transactions/sync] --> DB[(spending.db<br/>SQLite, local)] --> SA[spending_analysis.py<br/>categories · subscriptions · unusual]
 ```
 
 - **Rebuild**: filled orders → daily share counts, with splits applied to older trades and dividends reinvested on the ex-date. The rebuilt positions are checked against the broker's.
 - **Shadow**: each day's net buys go into the benchmark at that day's adjusted close; sells come out.
 - **TWR**: daily `V_t / (V_{t-1} + flow_t)`, multiplied together. **IRR**: solved by bisection on the actual cash flows.
 - **Read-only**: only `list_order_history`, `get_account_position`, `get_account_balance` and `get_account_list` are called. Trading tools are disabled.
+- **Cards**: Plaid Link connects each card (you sign in with Plaid, never with Pecunia). Access tokens stay in `data/plaid/` (mode 600) and never reach the browser. Each sync fetches only what changed since the last cursor. Categories come from Plaid's personal-finance categories, with your own overrides in `data/spending_rules.json`.
 
 ## Quick start
 
-Requirements: [uv](https://docs.astral.sh/uv/) (Python), a Webull OpenAPI app key, macOS/Linux.
+Requirements: [uv](https://docs.astral.sh/uv/) (Python), a Webull OpenAPI app key, macOS/Linux. Optional: Plaid keys for the Spending page (the free Trial plan covers 10 cards).
+
+Keys live in a git-ignored `.env` (copy [`.env.example`](.env.example)). It is read by the scripts, the server and the Webull MCP launcher, and wins over anything exported in your shell:
 
 ```bash
-export WEBULL_APP_KEY=...  WEBULL_APP_SECRET=...   # WEBULL_ACCOUNT_ID optional (auto-detected)
+cp .env.example .env && chmod 600 .env   # fill in WEBULL_APP_KEY/SECRET (+ PLAID_CLIENT_ID/SECRET)
+uvx webull-openapi-mcp auth --env-file .env   # one-time Webull login token (approve in the Webull app)
 ./run.sh                    # fetch → analyze → build portfolio-report.html (and the data the app reads)
 
 # v2 app (Node 20.19+ / 22.12+)
@@ -84,10 +96,12 @@ npm run build && npm start  # production: one server on http://127.0.0.1:8787
 
 ./serve.sh                  # v1 single-page report with "compare any ticker" and Refresh
 uv run python scripts/shadow.py COST NVDA BRK.B    # shadow analysis from the terminal
-./scripts/build_pages.sh                           # rebuild the scaled public demo in docs/ (React app + JSON snapshots + v1)
+./scripts/build_pages.sh                           # rebuild the public demo in docs/ (React app + JSON snapshots + v1)
 ```
 
-Your data stays local: `data/`, `build/` and the generated report are git-ignored.
+Your data stays local: `.env`, `data/` (including card transactions), `build/` and the generated report are git-ignored.
+
+To give Claude Code read-only Webull access, copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json`; it starts [`scripts/webull-mcp.sh`](scripts/webull-mcp.sh), which loads `.env` and enables only the account and market-data tools.
 
 ## System design
 
@@ -96,8 +110,8 @@ High-level design, component write-ups, request flows and the API guide are in [
 ## Project layout
 
 ```
-scripts/        pipeline (fetch → analyze → report), v1 server, demo builder
-server/         v2 Node API (Hono): live quotes, positions, SSE stream, refresh jobs
+scripts/        pipeline (fetch → analyze → report), Plaid sync + spending analysis, v1 server, demo builders
+server/         v2 Node API (Hono): live quotes, positions auto-pull, SSE stream, refresh jobs, Plaid Link
 web/            v2 React app (Vite, Tailwind, TanStack Query, Recharts)
 config/         shared instrument → sector map
 docs/           public demo (GitHub Pages): static React build, api/ JSON snapshots, v1/ report, screenshots

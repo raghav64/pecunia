@@ -6,6 +6,7 @@ import Compare from "./pages/Compare";
 import Dips from "./pages/Dips";
 import Sectors from "./pages/Sectors";
 import Data from "./pages/Data";
+import Spending from "./pages/Spending";
 import { useTheme } from "./lib/theme";
 import { STATIC } from "./lib/api";
 
@@ -14,6 +15,7 @@ export const ANALYSES = [
   { slug: "compare", title: "Compare any ticker", desc: "Shadow your deposits into any stock", page: Compare },
   { slug: "dips", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
   { slug: "sectors", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
+  { slug: "spending", title: "Spending", desc: "Every card, categorized month by month", page: Spending },
   { slug: "data", title: "Trades & data", desc: "Every trade, method, reconciliation", page: Data },
 ] as const;
 
@@ -25,7 +27,7 @@ export default function App() {
       <main className="min-w-0 flex-1">
         {STATIC && (
           <div className="border-b border-line bg-orange/10 px-12 py-2 text-center text-xs text-tx-2">
-            <b className="text-orange">Demo</b> · every dollar amount and share count is scaled down 10× (percent returns are unchanged) · a frozen snapshot, so there's no live data or Refresh ·{" "}
+            <b className="text-orange">Demo</b> · a frozen snapshot, so there's no live data or Refresh ·{" "}
             <a href="https://github.com/raghav64/pecunia" className="font-medium text-tx underline">run it yourself →</a>
           </div>
         )}

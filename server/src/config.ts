@@ -1,9 +1,14 @@
 import { readFileSync, statSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// Secrets (Plaid + Webull keys) come from the git-ignored .env and win over stale shell exports;
+// spawned scripts inherit them. Empty values are ignored.
+if (existsSync(join(ROOT, ".env")))
+  for (const [k, v] of Object.entries(parseEnv(readFileSync(join(ROOT, ".env"), "utf8")))) if (v) process.env[k] = v;
 export const DATA = process.env.PECUNIA_DATA ? resolve(process.env.PECUNIA_DATA) : join(ROOT, "data");
 export const PORT = Number(process.env.PORT || 8787);
 export const UV = process.env.UV || join(homedir(), ".local/bin/uv");

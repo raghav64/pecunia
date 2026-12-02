@@ -5,6 +5,7 @@ import { getQuotes, type Quote } from "./quotes.js";
 
 type Snapshot = {
   as_of: string;
+  as_of_time?: string;
   cash: number;
   net_liquidation: number;
   market_value: number;
@@ -24,7 +25,7 @@ export type Position = {
   gain: number; gainPct: number; live: boolean;
 };
 
-export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; quotes: Record<string, Quote | null> }> {
+export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; updated: string | null; quotes: Record<string, Quote | null> }> {
   const snap = snapshot();
   if (!snap) throw Object.assign(new Error("No positions yet: run ./run.sh or press Refresh"), { status: 503 });
   const info = instruments();
@@ -47,11 +48,11 @@ export async function positions(): Promise<{ positions: Position[]; cash: number
   const total = rows.reduce((a, r) => a + r.value, 0) + snap.cash;
   rows.forEach((r) => (r.weight = total ? r.value / total : 0));
   rows.sort((a, b) => b.value - a.value);
-  return { positions: rows, cash: snap.cash, asOf: snap.as_of, quotes };
+  return { positions: rows, cash: snap.cash, asOf: snap.as_of, updated: snap.as_of_time ?? null, quotes };
 }
 
 export async function summary() {
-  const { positions: rows, cash, asOf, quotes } = await positions();
+  const { positions: rows, cash, asOf, updated, quotes } = await positions();
   const mv = rows.reduce((a, r) => a + r.value, 0);
   const day = rows.reduce((a, r) => a + r.dayChange, 0);
   const cost = rows.reduce((a, r) => a + r.qty * r.avgCost, 0);
@@ -64,6 +65,7 @@ export async function summary() {
     dayChange: day, dayChangePct: value - day ? day / (value - day) : 0,
     unrealizedPnl: mv - cost,
     positionsAsOf: asOf,
+    positionsUpdated: updated,
     pricesAsOf: live.length ? Math.max(...live.map((q) => q.time)) : null,
     marketState: live.some((q) => q.marketState === "open") ? "open" : "closed",
     count: rows.length,

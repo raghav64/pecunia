@@ -723,7 +723,7 @@ function tlog(){
 let rTimer=null;
 function rPanel(html){$("rbody").innerHTML=html;$("rpanel").classList.add("on");}
 function rIdle(){
- if(DEMO){rPanel(`<h4>Public demo</h4><p>This is a static demo of <b>Pecunia</b> built from a real Webull account. Dollar amounts and share counts are scaled; percentages and market prices are real.</p><p>To use it with your own account (live refresh, any ticker), clone <a href="${REPO}" target="_blank" rel="noopener">the repo</a> and run <code>./run.sh</code> then <code>./serve.sh</code>.</p>`);return;}
+ if(DEMO){rPanel(`<h4>Public demo</h4><p>This is a static demo of <b>Pecunia</b> built from a real Webull account. It's a static snapshot.</p><p>To use it with your own account (live refresh, any ticker), clone <a href="${REPO}" target="_blank" rel="noopener">the repo</a> and run <code>./run.sh</code> then <code>./serve.sh</code>.</p>`);return;}
  if(!LIVE){rPanel(`<h4>Refresh data</h4><p>This page was opened as a file, so it can't rebuild itself. Either start the app with <code>./serve.sh</code> and press Refresh there, or run <code>./run.sh</code> in Terminal and reload this file.</p><p>Data shown is as of <b>${dfmt(END)}</b>, positions as of <b>${dfmt(P.as_of)}</b>.</p>`);return;}
  rPanel(`<h4>Refresh data</h4><p>Showing data as of <b>${dfmt(END)}</b> (positions ${dfmt(P.as_of)}). Rebuilds every page: analysis, all ${Object.keys(SH).length} compared tickers, dips and sectors.</p>
   <button class="opt" data-m="full"><b>Full refresh</b><small>New trades + positions from Webull (read-only), then fresh prices. About 1–2 minutes.</small></button>
@@ -756,8 +756,8 @@ addEventListener("resize",()=>{clearTimeout(window._rt);window._rt=setTimeout(tr
  if(location.protocol.startsWith("http")){try{const r=await fetch("/api/ping");LIVE=r.ok;}catch(e){}}
  route();
  const lv=$("live");lv.classList.toggle("on",LIVE);lv.querySelector("span").textContent=LIVE?"Live: any ticker":"Static mode";
- if(DEMO){lv.querySelector("span").textContent="Demo · amounts scaled";}
- lv.title=DEMO?"Public demo: dollar amounts and share counts are scaled; percentages are real.":LIVE?"Connected to the local server: any ticker can be analyzed":"Opened as a file: only pre-computed tickers. Run ./serve.sh for any ticker.";
+ if(DEMO){lv.querySelector("span").textContent="Demo snapshot";}
+ lv.title=DEMO?"Public demo: a static snapshot":LIVE?"Connected to the local server: any ticker can be analyzed":"Opened as a file: only pre-computed tickers. Run ./serve.sh for any ticker.";
  if(rendered.compare&&cmpT)chips();
  if(LIVE){try{const s=await (await fetch("/api/refresh",{cache:"no-store"})).json();if(s.status==="running"){rendered._rSeen=false;rPoll();}}catch(e){}}
  if(sessionStorage.getItem("rDone")){sessionStorage.removeItem("rDone");rPanel(`<h4 class="pos">✓ Up to date</h4><p>Data as of <b>${dfmt(END)}</b> · positions ${dfmt(P.as_of)}.</p>`);setTimeout(()=>$("rpanel").classList.remove("on"),4000);}

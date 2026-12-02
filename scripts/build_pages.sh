@@ -2,6 +2,7 @@
 # Builds the GitHub Pages demo into docs/ from scaled data (never your real figures):
 #   docs/          React app, static mode (VITE_STATIC=1, base /pecunia/)
 #   docs/api/      JSON snapshots of every API response, exported from build/demo-data
+#                  (spending uses synthetic transactions from make_spending_demo.py)
 #   docs/v1/       the classic single-file report
 # Needs data/ from a local ./run.sh. Commit docs/ afterwards; Pages serves it from main.
 set -euo pipefail
@@ -11,6 +12,10 @@ UV="${UV:-$HOME/.local/bin/uv}"
 
 echo "→ scaled demo data + classic report"
 "$UV" run python scripts/make_demo.py --scale 0.1
+
+echo "→ synthetic card spending (no real transactions)"
+PECUNIA_DATA=build/demo-data "$UV" run python scripts/make_spending_demo.py --months 18
+PECUNIA_DATA=build/demo-data "$UV" run python scripts/spending_analysis.py
 
 echo "→ React app (static mode)"
 rm -rf docs/assets docs/api docs/index.html docs/404.html

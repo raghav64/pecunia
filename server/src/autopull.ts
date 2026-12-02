@@ -1,0 +1,54 @@
+/**
+ * Keeps share counts fresh without a Full refresh: pulls positions from Webull (read-only, ~5 s)
+ *  - at startup, if the snapshot is more than an hour old
+ *  - every 15 minutes during US market hours (Mon–Fri 9:30–16:00 ET, plus a 15-min buffer after the close)
+ * Only for your real data/ folder with Webull keys present. Disable with PECUNIA_AUTO_POSITIONS=0.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { DATA, ROOT, UV } from "./config.js";
+import { currentJob } from "./jobs.js";
+
+const SNAP = join(DATA, "positions_snapshot.json");
+const EVERY = 15 * 60_000, STALE = 60 * 60_000;
+let pulling = false;
+export const autoState = { lastRun: null as number | null, lastOk: null as number | null, lastError: null as string | null };
+
+function marketHours(now = new Date()) {
+  const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const day = et.getDay(), mins = et.getHours() * 60 + et.getMinutes();
+  return day >= 1 && day <= 5 && mins >= 9 * 60 + 30 && mins <= 16 * 60 + 15;
+}
+const age = () => (existsSync(SNAP) ? Date.now() - statSync(SNAP).mtimeMs : Infinity);
+
+export function pullPositions(reason: string): Promise<boolean> {
+  if (pulling || currentJob()?.status === "running") return Promise.resolve(false); // a Full refresh fetches positions itself
+  pulling = true;
+  autoState.lastRun = Date.now();
+  return new Promise((res) => {
+    const p = spawn(UV, ["run", "--quiet", "--with", "webull-openapi-mcp", "python", join(ROOT, "scripts", "fetch_positions.py")], { cwd: ROOT, env: process.env });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d));
+    const done = (ok: boolean) => {
+      pulling = false;
+      const last = out.trim().split("\n").pop() ?? "";
+      if (ok) { autoState.lastOk = Date.now(); autoState.lastError = null; }
+      else autoState.lastError = last.slice(0, 300) || "failed";
+      console.log(`[positions] ${reason}: ${ok ? last : "FAILED " + autoState.lastError}`);
+      res(ok);
+    };
+    p.on("close", (code) => done(code === 0));
+    p.on("error", (e) => { out += String(e); done(false); });
+  });
+}
+
+export function startAutoPull() {
+  const real = DATA === join(ROOT, "data");
+  if (process.env.PECUNIA_AUTO_POSITIONS === "0" || !real || !process.env.WEBULL_APP_KEY) {
+    console.log("[positions] auto-pull off" + (!real ? " (demo data)" : !process.env.WEBULL_APP_KEY ? " (no Webull keys in .env)" : ""));
+    return;
+  }
+  if (age() > STALE) pullPositions("startup (snapshot older than 1h)");
+  setInterval(() => { if (marketHours() && age() > EVERY - 60_000) pullPositions("market hours"); }, 60_000).unref();
+}

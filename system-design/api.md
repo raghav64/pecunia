@@ -89,7 +89,7 @@ When `status` becomes `done`, reload the page to get the new embedded data. On `
 
 | Method & path | Purpose | Cache |
 |---|---|---|
-| `GET /api/portfolio/summary` | `{value, cash, marketValue, dayChange, dayChangePct, unrealizedPnl, positionsAsOf, pricesAsOf, marketState, count, benchmark{lead, irr, irrSpy, twr, dd, …}}`: positions snapshot marked to live quotes | quotes 30 s |
+| `GET /api/portfolio/summary` | `{value, cash, marketValue, dayChange, dayChangePct, unrealizedPnl, positionsAsOf, positionsUpdated, pricesAsOf, marketState, count, benchmark{lead, irr, irrSpy, twr, dd, …}}`: positions snapshot marked to live quotes | quotes 30 s |
 | `GET /api/positions` | `{positions:[{symbol, name, sector, qty, avgCost, price, prevClose, value, dayChange, dayPct, weight, gain, gainPct, live}], cash, asOf, allocation:[{sector, value, weight}]}` | quotes 30 s |
 | `GET /api/portfolio/history?range=1W\|1M\|3M\|YTD\|1Y\|ALL` | `[{d, value, invested, spy, qqq}]` for the main chart | until refresh |
 | `GET /api/quotes?symbols=SPY,QQQ,AAPL` | `[{symbol, name, price, prevClose, changePct, spark:[…]}]` (5-minute intraday) | 30–60 s |
@@ -98,13 +98,22 @@ When `status` becomes `done`, reload the page to get the new embedded data. On `
 | `GET /api/shadows` | Every saved shadow without its daily arrays (Compare chips + leaderboard), sorted by value | disk |
 | `GET /api/shadows/series?symbols=XLV,XLP,…` | `{T: {vals[], idx[]}}` aligned to the portfolio's days (Re-orient calculator + mix builder); max 80 symbols | disk |
 | `GET /api/trades` | Trade log, per-symbol P&L, reconciliation vs Webull, legacy sells, data-quality facts (Trades & data page) | file mtime |
-| `GET /api/analysis/benchmarks` · `/dips` · `/sectors` | Contents of `analysis.json` · `dips.json` · `sectors.json` (404 until built) | file mtime |
+| `GET /api/analysis/benchmarks` · `/dips` · `/sectors` · `/spending` | Contents of `analysis.json` · `dips.json` · `sectors.json` · `spending.json` (404 until built) | file mtime |
 | `GET /api/shadow/:ticker[?refresh=1]` | Same payload as v1 `/api/shadow`; recomputed via `shadow.py` when missing or stale | disk |
 | `POST /api/refresh` `{mode:"full"\|"prices"}` | Start job → `202 {jobId, job}` · `409` if busy · `403` without `X-Pecunia: 1` | — |
 | `GET /api/refresh` | Current or last job state, or `{status:"idle"}` | — |
 | `GET /api/refresh/:jobId/events` | SSE: `progress`, `log`, `done`, `error` | push |
 | `GET/PUT /api/settings` | `{theme, watchlist[] (max 8), refreshSeconds (15–300)}`, stored in `data/settings.json`; PUT needs `X-Pecunia: 1` | — |
 | `GET /api/health` | Liveness (`data` = analysis built?) | — |
+| `GET /api/plaid/status` | `{configured, env, items:[{item_id, institution, env, created}]}`; access tokens are never returned | — |
+| `POST /api/plaid/link-token` `{itemId?}` | Short-lived Plaid Link token; with `itemId`, opens Link in update mode to re-authenticate that card | — |
+| `POST /api/plaid/exchange` `{publicToken, institution}` | Swaps Link's one-time token for an access token (stored in `data/plaid/items.json`, mode 600), then syncs | — |
+| `POST /api/plaid/sync` | Runs `fetch_transactions.py` (cursor-based `/transactions/sync`) then `spending_analysis.py` → `{ok, log}` | — |
+| `DELETE /api/plaid/items/:id` | Revokes the card at Plaid, forgets its token and deletes its stored transactions | — |
+
+All Plaid POST/DELETE routes require `X-Pecunia: 1`.
+
+**Background positions pull** (`server/src/autopull.ts`, no endpoint): runs `fetch_positions.py` at startup when the snapshot is over an hour old, and every 15 minutes during US market hours. It skips while a refresh job is running, is off for demo data, and can be disabled with `PECUNIA_AUTO_POSITIONS=0`.
 
 **Conventions**
 - Localhost-only binding. State-changing calls (`POST /api/refresh`, `PUT /api/settings`) need the `X-Pecunia: 1` header, which browsers can't add cross-site without a CORS preflight the server never approves.
