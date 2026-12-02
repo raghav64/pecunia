@@ -120,3 +120,24 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 - Errors: `{"error": {"code": "BAD_SYMBOL", "message": "…"}}` with 4xx/5xx status codes.
 - Upstream quote calls time out after 8 s; on failure the last cached quote is served.
 - Webull calls stay read-only and go through the Python worker; secrets come from environment variables only.
+
+## MCP server: `pecunia` (stdio)
+
+`scripts/pecunia_mcp.py` (MCP Python SDK 2.x). It has no HTTP endpoint: Claude Code starts it from `.mcp.json` and talks over stdin/stdout. It reads `data/spending.json` and `data/analysis.json`, re-reading a file whenever its mtime changes.
+
+| Tool | Arguments | Returns | Annotations |
+|---|---|---|---|
+| `data_status` | none | Logins with last sync and status; per card: transaction count and date range | read-only |
+| `list_cards` | none | Institution, name, last 4, balance, limit | read-only |
+| `list_categories` | `months=12` | Category totals and monthly averages | read-only |
+| `spending_summary` | `month?` (`YYYY-MM`, default latest) | Total, vs previous month, vs 6-month average, categories with `vs_usual`, top merchants | read-only |
+| `category_trend` | `category`, `months=12` | Monthly series, average, last 3 vs previous 3, highest/lowest | read-only |
+| `top_merchants` | `start_month?`, `end_month?`, `category?`, `n=10` | Merchant totals, counts, averages | read-only |
+| `search_transactions` | `text?`, `category?`, `card?`, `start_date?`, `end_date?`, `min_amount?`, `max_amount?`, `include_payments_and_transfers=false`, `sort`, `limit≤200` | Count, sum, rows | read-only |
+| `subscriptions` | `include_ended=false` | Recurring charges, yearly cost, recent price changes | read-only |
+| `unusual_charges` | `month?` | Outsized charges with the typical amount they're compared to | read-only |
+| `cash_flow` | `months=6` | Per month: card spend, net invested, invested share | read-only |
+| `add_category_rule` | `match`, `category`, `exclude_from_spending=false` | Saved rule, matching transactions; re-runs `spending_analysis.py` | write, idempotent, not destructive |
+
+Bad input (a malformed month, an unknown category) returns a `ToolError` whose message says what's valid, so the model can correct itself.
+

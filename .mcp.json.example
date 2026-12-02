@@ -3,6 +3,17 @@
     "webull": {
       "command": "./scripts/webull-mcp.sh",
       "args": []
+    },
+    "pecunia": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--with",
+        "mcp>=2.3,<3",
+        "python",
+        "scripts/pecunia_mcp.py"
+      ]
     }
   }
 }

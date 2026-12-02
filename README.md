@@ -33,7 +33,8 @@ Pecunia uses three measures that do work:
 | **Compare any ticker** | Same shadow analysis for any symbol (run live via the local server) |
 | **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
 | **Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
-| **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, top merchants, subscriptions with price-change alerts, unusual charges, searchable transactions |
+| **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, drill-down into any category, top merchants, subscriptions with price-change alerts, unusual charges, filterable transactions |
+| **Spending trends** | Category × month heatmap, a small chart per category, year over year, day of the week, which card you use for what, and merchant movers |
 | **Data** | Full trade log, method notes, and a reconciliation of rebuilt share counts against the broker |
 
 <p>
@@ -101,7 +102,26 @@ uv run python scripts/shadow.py COST NVDA BRK.B    # shadow analysis from the te
 
 Your data stays local: `.env`, `data/` (including card transactions), `build/` and the generated report are git-ignored.
 
-To give Claude Code read-only Webull access, copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json`; it starts [`scripts/webull-mcp.sh`](scripts/webull-mcp.sh), which loads `.env` and enables only the account and market-data tools.
+## Ask Claude about your money (MCP)
+
+Copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json` and Claude Code gets two local MCP servers:
+
+- **`pecunia`** ([`scripts/pecunia_mcp.py`](scripts/pecunia_mcp.py)): your categorized card spending plus investing flows. It runs over stdio (no network port) and reads `data/spending.json` and `data/analysis.json`.
+- **`webull`** ([`scripts/webull-mcp.sh`](scripts/webull-mcp.sh)): Webull's own server with keys from `.env`, limited to the account and market-data tools (no trading).
+
+| Tool | Answers |
+|---|---|
+| `spending_summary(month)` | "How much did I spend in October, and on what?" |
+| `category_trend(category, months)` | "Is my dining going up?" |
+| `top_merchants(start, end, category)` | "Where does most of my grocery money go?" |
+| `search_transactions(text, category, card, dates, amounts)` | "Every Uber charge on my Amex this year" |
+| `subscriptions()` | "What am I subscribed to, and what does it cost per year?" |
+| `unusual_charges(month)` | "Anything odd this month?" |
+| `cash_flow(months)` | "How much did I spend vs invest each month?" |
+| `list_categories` · `list_cards` · `data_status` | Valid names and how far back each card's history goes |
+| `add_category_rule(match, category)` | The only write tool: recategorizes a merchant (saved to `data/spending_rules.json`); your client asks before running it |
+
+Whatever a tool returns becomes part of your conversation with the model; the raw data stays on your machine.
 
 ## System design
 
