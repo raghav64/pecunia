@@ -123,6 +123,8 @@ Copy [`.mcp.json.example`](.mcp.json.example) to `.mcp.json` and Claude Code get
 
 Whatever a tool returns becomes part of your conversation with the model; the raw data stays on your machine.
 
+**In the app:** the Spending page has an **Ask about your spending** box that uses the same tools. The Node server connects to `pecunia_mcp.py` as an MCP client, gives its read-only tools (not `add_category_rule`) to Claude Opus 5.5 through the Anthropic API, runs the lookups Claude asks for, and streams the answer and each lookup back to the page. It needs `ANTHROPIC_API_KEY` in `.env`; each question costs a few cents, shown under the answer.
+
 ## System design
 
 High-level design, component write-ups, request flows and the API guide are in [`system-design/`](system-design/README.md).

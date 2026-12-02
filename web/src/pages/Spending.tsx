@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { STATIC, api } from "../lib/api";
 import { longDate, money, plainPct, signedMoney } from "../lib/format";
 import { Kpi, Section, Segmented, Skeleton, axisTick } from "../components/ui";
+import AskBox from "../components/AskBox";
 
 type Item = { item_id: string; institution: string; env: string; created: string };
 type Status = { configured: boolean; env: string; items: Item[] };
@@ -101,6 +102,7 @@ export default function Spending() {
             onConnect={() => connect()} onReconnect={(id) => connect(id)}
             onSync={() => after(api("/api/plaid/sync", { method: "POST" }), "Syncing…")}
             onRemove={(it) => { if (confirm(`Disconnect ${it.institution}? Its transactions will be deleted from this Mac.`)) after(api(`/api/plaid/items/${it.item_id}`, { method: "DELETE" }), "Disconnecting…"); }} />
+          {data.data && data.data.months.length > 0 && <AskBox />}
           {data.isLoading && <Skeleton className="h-[600px]" />}
           {data.data && data.data.months.length > 0 && <Body sp={data.data} />}
           {data.data && data.data.months.length === 0 && status.data?.items.length ? (
