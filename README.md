@@ -2,6 +2,8 @@
 
 # Pecunia
 
+**Where your money goes. How it grows.**
+
 **Did my stock picks actually beat the market, or did I just add money in a bull run?**
 
 Pecunia pulls your real trade history from Webull (read-only), rebuilds your portfolio day by day, and answers that question honestly. It "shadows" every deposit into the S&P 500, the Nasdaq-100 or any ticker **on the exact same dates, with the exact same amounts**, then compares time-weighted and money-weighted returns.
@@ -28,7 +30,8 @@ Pecunia uses three measures that do work:
 
 | Page | What it does |
 |---|---|
-| **Home** | Value, IRR, TWR, drawdown, a "same dollars into…" leaderboard, holdings treemap, concentration and sector breakdown, auto-generated observations |
+| **Home** | What Pecunia is, today's numbers in one sentence, you vs the same dollars in the S&P 500, then "Your portfolio at a glance" and "Your spending at a glance" with links into every page |
+| **Portfolio** | Live value, markets and watchlist, positions marked to live prices, sector allocation |
 | **S&P 500 / Nasdaq** | Dollar-for-dollar shadow, who's ahead over time, TWR by period, calendar years, drawdowns |
 | **Compare any ticker** | Same shadow analysis for any symbol (run live via the local server) |
 | **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |

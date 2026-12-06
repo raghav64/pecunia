@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { ChartColumn, ChartLine, Compass, CreditCard, House, Menu, Moon, RefreshCw, Search, Sun, Table2, TrendingDown, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, ChartColumn, ChartLine, Compass, CreditCard, House, Menu, Moon, RefreshCw, Search, Sun, Table2, TrendingDown, type LucideIcon } from "lucide-react";
 import { ANALYSES } from "../App";
 import RefreshPanel from "./RefreshPanel";
 import { STATIC } from "../lib/api";
@@ -40,15 +40,20 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
       </NavLink>
       <NavLink to="/" end>{({ isActive }) => <RailButton label="Home" active={isActive}><House size={20} /></RailButton>}</NavLink>
       <RailButton label="Analysis menu" active={menu} onClick={() => setMenu((m) => !m)}><Menu size={20} /></RailButton>
-      <div className="my-1 h-px w-7 bg-line" />
-      {ANALYSES.map((a) => {
-        const Icon = ICONS[a.slug];
-        return (
-          <NavLink key={a.slug} to={`/analysis/${a.slug}`}>
-            {({ isActive }) => <RailButton label={a.title} active={isActive}><Icon size={20} /></RailButton>}
-          </NavLink>
-        );
-      })}
+      {(["invest", "spend"] as const).map((g) => (
+        <div key={g} className="flex flex-col items-center gap-1.5">
+          <div className="my-1 h-px w-7 bg-line" aria-hidden />
+          {g === "invest" && <NavLink to="/portfolio">{({ isActive }) => <RailButton label="Portfolio" active={isActive}><BriefcaseBusiness size={20} /></RailButton>}</NavLink>}
+          {ANALYSES.filter((a) => a.group === g).map((a) => {
+            const Icon = ICONS[a.slug];
+            return (
+              <NavLink key={a.slug} to={`/analysis/${a.slug}`}>
+                {({ isActive }) => <RailButton label={a.title} active={isActive}><Icon size={20} /></RailButton>}
+              </NavLink>
+            );
+          })}
+        </div>
+      ))}
       <div className="flex-1" />
       {!STATIC && <RailButton label="Refresh data" active={refresh} onClick={() => setRefresh((r) => !r)}><RefreshCw size={20} /></RailButton>}
       <RailButton label={theme.dark ? "Light theme" : "Dark theme"} onClick={theme.toggle}>
@@ -57,8 +62,10 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
 
       {menu && (
         <div className="absolute left-[84px] top-24 w-[340px] rounded-2xl border border-line-strong bg-card p-2 shadow-2xl shadow-black/30">
-          <div className="num px-3 pb-2 pt-1 text-[10px] font-medium tracking-wider text-tx-3">ANALYSIS</div>
-          {ANALYSES.map((a) => {
+          {(["invest", "spend"] as const).map((g) => (
+            <div key={g}>
+          <div className="px-3 pb-2 pt-2 text-[10.5px] font-semibold uppercase tracking-wider text-tx-2">{g === "invest" ? "INVEST" : "SPEND"}</div>
+          {ANALYSES.filter((a) => a.group === g).map((a) => {
             const Icon = ICONS[a.slug];
             return (
               <NavLink key={a.slug} to={`/analysis/${a.slug}`}
@@ -71,6 +78,8 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
               </NavLink>
             );
           })}
+            </div>
+          ))}
         </div>
       )}
       {refresh && <RefreshPanel onClose={() => setRefresh(false)} />}

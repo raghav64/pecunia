@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import Rail from "./components/Rail";
 import Home from "./pages/Home";
+import Landing from "./pages/Landing";
 import Benchmarks from "./pages/Benchmarks";
 import Compare from "./pages/Compare";
 import Dips from "./pages/Dips";
@@ -12,13 +13,13 @@ import { useTheme } from "./lib/theme";
 import { STATIC } from "./lib/api";
 
 export const ANALYSES = [
-  { slug: "benchmarks", title: "S&P 500 / Nasdaq", desc: "Same dollars, same dates", page: Benchmarks },
-  { slug: "compare", title: "Compare any ticker", desc: "Shadow your deposits into any stock", page: Compare },
-  { slug: "dips", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
-  { slug: "sectors", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
-  { slug: "spending", title: "Spending", desc: "Every card, categorized month by month", page: Spending },
-  { slug: "spending-trends", title: "Spending trends", desc: "Category trends, year over year, days, cards, merchants", page: SpendingTrends },
-  { slug: "data", title: "Trades & data", desc: "Every trade, method, reconciliation", page: Data },
+  { slug: "benchmarks", group: "invest", title: "S&P 500 / Nasdaq", desc: "Same dollars, same dates", page: Benchmarks },
+  { slug: "compare", group: "invest", title: "Compare any ticker", desc: "Shadow your deposits into any stock", page: Compare },
+  { slug: "dips", group: "invest", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
+  { slug: "sectors", group: "invest", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
+  { slug: "data", group: "invest", title: "Trades & data", desc: "Every trade, method, reconciliation", page: Data },
+  { slug: "spending", group: "spend", title: "Spending", desc: "Every card, categorized month by month", page: Spending },
+  { slug: "spending-trends", group: "spend", title: "Spending trends", desc: "Category trends, year over year, days, cards, merchants", page: SpendingTrends },
 ] as const;
 
 export default function App() {
@@ -34,7 +35,8 @@ export default function App() {
           </div>
         )}
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Landing />} />
+          <Route path="/portfolio" element={<Home />} />
           {ANALYSES.map(({ slug, page: Page }) => <Route key={slug} path={`/analysis/${slug}`} element={<Page />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

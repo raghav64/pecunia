@@ -1,0 +1,583 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T05:09:04+00:00",
+  "title": "Design System: Pecunia",
+  "extensions": {
+    "colorMeta": {
+      "olive": {
+        "role": "primary",
+        "displayName": "Flexoki Olive",
+        "canonical": "#66800b",
+        "dark": "#879a39",
+        "tonalRamp": [
+          "#1a1e0c",
+          "#3d4c07",
+          "#536907",
+          "#66800b",
+          "#768d21",
+          "#879a39",
+          "#a0af54",
+          "#cdd597"
+        ],
+        "note": "--chart and --pos; the 'you' series and gains."
+      },
+      "olive-fill": {
+        "role": "primary",
+        "displayName": "Olive Fill",
+        "canonical": "#879a39",
+        "dark": "#879a39",
+        "tonalRamp": [
+          "#1a1e0c",
+          "#3d4c07",
+          "#536907",
+          "#66800b",
+          "#768d21",
+          "#879a39",
+          "#a0af54",
+          "#cdd597"
+        ],
+        "note": "--chart-fill; area-gradient stops only."
+      },
+      "signal-orange": {
+        "role": "secondary",
+        "displayName": "Signal Orange",
+        "canonical": "#bc5215",
+        "dark": "#da702c",
+        "tonalRamp": [
+          "#40200d",
+          "#71320d",
+          "#9d4310",
+          "#bc5215",
+          "#cb6120",
+          "#da702c",
+          "#f9ae77",
+          "#fed3af"
+        ],
+        "note": "--orange; attention, partial month, compared benchmark, focus."
+      },
+      "loss-red": {
+        "role": "tertiary",
+        "displayName": "Loss Red",
+        "canonical": "#af3029",
+        "dark": "#d14d41",
+        "tonalRamp": [
+          "#3e1715",
+          "#6c201c",
+          "#942822",
+          "#af3029",
+          "#c03e35",
+          "#d14d41",
+          "#f89a8a",
+          "#ffcabb"
+        ],
+        "note": "--neg; losses only."
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#f2f0e5",
+        "dark": "#100f0f",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--page"
+      },
+      "card-paper": {
+        "role": "neutral",
+        "displayName": "Card Paper",
+        "canonical": "#fffcf0",
+        "dark": "#1c1b1a",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--card"
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised",
+        "canonical": "#e6e4d9",
+        "dark": "#282726",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--raised"
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Rail",
+        "canonical": "#fffcf0",
+        "dark": "#0a0a0a",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--rail"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e6e4d9",
+        "dark": "#282726",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--border"
+      },
+      "hairline-strong": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#cecdc3",
+        "dark": "#403e3c",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--border-strong"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#100f0f",
+        "dark": "#cecdc3",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--tx"
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#6f6e69",
+        "dark": "#878580",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--tx-2"
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#b7b5ac",
+        "dark": "#575653",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--tx-3"
+      },
+      "bench-grey": {
+        "role": "neutral",
+        "displayName": "Bench Grey",
+        "canonical": "#b7b5ac",
+        "dark": "#575653",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--bench"
+      },
+      "selected": {
+        "role": "neutral",
+        "displayName": "Selected",
+        "canonical": "#100f0f",
+        "dark": "#cecdc3",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--sel"
+      },
+      "selected-text": {
+        "role": "neutral",
+        "displayName": "Selected Text",
+        "canonical": "#fffcf0",
+        "dark": "#100f0f",
+        "tonalRamp": [
+          "#100f0f",
+          "#282726",
+          "#403e3c",
+          "#575653",
+          "#6f6e69",
+          "#b7b5ac",
+          "#e6e4d9",
+          "#fffcf0"
+        ],
+        "note": "--sel-tx"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing tagline only; second line in ink-2."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page h1. Landing section heads use 650 / -0.02em at the same size."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and section titles; in-card sub-heads drop to 13px 600."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Working size for rows, tables and explanations."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "Landing introduction, capped at 56ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "KPI labels, sub-lines, legends, footers, in ink-2."
+      },
+      "column-head": {
+        "displayName": "Column head",
+        "purpose": "Table headers in capitals, ink-3."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "KPI values; every figure is mono with tabular numerals."
+      },
+      "figure-hero": {
+        "displayName": "Hero figure",
+        "purpose": "Landing portfolio value."
+      },
+      "axis": {
+        "displayName": "Axis",
+        "purpose": "Recharts ticks via the shared axisTick object."
+      }
+    },
+    "themes": {
+      "mechanism": "CSS variables on :root (light) swapped by a .dark class on <html>; Tailwind v4 @theme inline maps them to bg-*/text-*/border-* utilities.",
+      "source": "src/index.css"
+    },
+    "shadows": [
+      {
+        "name": "tooltip",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Chart tooltips (Tailwind shadow-lg)."
+      },
+      {
+        "name": "popover",
+        "value": "0 25px 50px -12px rgb(0 0 0 / 0.3)",
+        "purpose": "Analysis menu and refresh panel from the rail (shadow-2xl shadow-black/30)."
+      },
+      {
+        "name": "callout-tag",
+        "value": "0 6px 18px -8px rgba(0,0,0,.35)",
+        "purpose": "The lead tag pinned beside a chart's line ends."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform 160ms cubic-bezier(0.23, 1, 0.32, 1); :active scale(0.97)",
+        "purpose": "Press feedback on pills (.press); off under prefers-reduced-motion."
+      },
+      {
+        "name": "state-colour",
+        "value": "150ms ease",
+        "purpose": "Border, background and text colour changes on hover."
+      },
+      {
+        "name": "charts",
+        "value": "none",
+        "purpose": "Every Recharts series sets isAnimationActive={false}."
+      },
+      {
+        "name": "loading",
+        "value": "animate-pulse on raised skeletons; animate-spin on refresh icons",
+        "purpose": "Loading states only."
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--orange); outline-offset: 3px",
+      "purpose": "Global :focus-visible ring."
+    },
+    "selection": {
+      "value": "color-mix(in oklab, var(--orange) 35%, transparent)",
+      "purpose": "::selection background."
+    },
+    "chartSeries": [
+      {
+        "name": "you",
+        "stroke": "var(--chart)",
+        "width": "2.2-2.5px",
+        "dash": "solid"
+      },
+      {
+        "name": "compared-benchmark",
+        "stroke": "var(--orange)",
+        "width": "1.8px",
+        "dash": "solid",
+        "where": "ShadowView (S&P / Nasdaq / Compare)"
+      },
+      {
+        "name": "sp-reference",
+        "stroke": "var(--bench)",
+        "width": "1.3px",
+        "dash": "5 4",
+        "where": "ShadowView"
+      },
+      {
+        "name": "sp-landing",
+        "stroke": "var(--tx-2)",
+        "width": "2px",
+        "dash": "7 6",
+        "where": "Landing shadow chart"
+      },
+      {
+        "name": "put-in",
+        "stroke": "var(--tx-3)",
+        "width": "1.2-1.5px",
+        "dash": "2 4 / 2 5"
+      },
+      {
+        "name": "grid",
+        "stroke": "var(--border)",
+        "note": "horizontal only"
+      },
+      {
+        "name": "axis-tick",
+        "value": "JetBrains Mono 11px, var(--tx-3), no axis or tick lines"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack",
+        "value": "1100px",
+        "purpose": "Landing hero and glance grids collapse to one column below this width."
+      }
+    ],
+    "brandAssets": [
+      {
+        "name": "favicon",
+        "path": "public/favicon.png",
+        "use": "Rail logo mark (36px, 8px radius) and browser icon."
+      },
+      {
+        "name": "wordmark-dark",
+        "path": "public/pecunia-wordmark-dark.png",
+        "use": "Dark ink wordmark for light backgrounds; shown in light theme."
+      },
+      {
+        "name": "wordmark-light",
+        "path": "public/pecunia-wordmark-light.png",
+        "use": "Light wordmark for dark backgrounds; shown in dark theme."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Inverted-ink pill for the main action; trailing arrow optional.",
+      "html": "<button class=\"ds-btn-primary\">Your portfolio <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; gap:8px; background:var(--sel,#100f0f); color:var(--sel-tx,#fffcf0); border:none; border-radius:9999px; padding:10px 18px; font-size:13px; font-weight:500; cursor:pointer; transition: transform 160ms cubic-bezier(0.23,1,0.32,1), border-color 150ms ease, background-color 150ms ease; } .ds-btn-primary:active { transform:scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outline pill; stroke turns orange on hover.",
+      "html": "<button class=\"ds-btn-secondary\">Your spending <svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-secondary { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); display:inline-flex; align-items:center; gap:8px; background:transparent; color:var(--tx,#100f0f); border:1px solid var(--border-strong,#cecdc3); border-radius:9999px; padding:10px 18px; font-size:13px; font-weight:500; cursor:pointer; transition: transform 160ms cubic-bezier(0.23,1,0.32,1), border-color 150ms ease, background-color 150ms ease; } .ds-btn-secondary:hover { border-color:var(--orange,#bc5215); } .ds-btn-secondary:active { transform:scale(0.97); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "chip",
+      "refersTo": "segmented",
+      "description": "Pill track of mutually exclusive options; active is inverted ink.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-opt is-active\">S&amp;P 500</button><button class=\"ds-seg-opt\">Nasdaq-100</button></div>",
+      "css": ".ds-seg { display:inline-flex; gap:2px; padding:4px; border-radius:9999px; background:color-mix(in oklab, var(--raised,#e6e4d9) 70%, transparent); } .ds-seg-opt { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); border:none; background:transparent; color:var(--tx-2,#6f6e69); border-radius:9999px; padding:6px 16px; font-size:13px; font-weight:500; cursor:pointer; transition:color 150ms ease, background-color 150ms ease; } .ds-seg-opt:hover { color:var(--tx,#100f0f); } .ds-seg-opt.is-active { background:var(--sel,#100f0f); color:var(--sel-tx,#fffcf0); } .ds-seg-opt:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Pill search field; stroke turns orange on focus.",
+      "html": "<input class=\"ds-input-search\" placeholder=\"Search holdings…\" />",
+      "css": ".ds-input-search { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); width:192px; background:transparent; color:var(--tx,#100f0f); border:1px solid var(--border-strong,#cecdc3); border-radius:9999px; padding:6px 12px; font-size:12px; outline:none; transition:border-color 150ms ease; } .ds-input-search::placeholder { color:var(--tx-3,#b7b5ac); } .ds-input-search:focus { border-color:var(--orange,#bc5215); }"
+    },
+    {
+      "name": "KPI Card",
+      "kind": "card",
+      "refersTo": "kpi",
+      "description": "Label, mono figure, optional sub-line; flat card with hairline border.",
+      "html": "<div class=\"ds-kpi\"><div class=\"ds-kpi-label\">Lead over the S&amp;P 500</div><div class=\"ds-kpi-value is-pos\">+$4,812</div><div class=\"ds-kpi-sub\">same dollars, same days</div></div>",
+      "css": ".ds-kpi { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); background:var(--card,#fffcf0); border:1px solid var(--border,#e6e4d9); border-radius:16px; padding:14px 16px; color:var(--tx,#100f0f); } .ds-kpi-label, .ds-kpi-sub { font-size:12px; color:var(--tx-2,#6f6e69); } .ds-kpi-sub { margin-top:4px; } .ds-kpi-value { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; margin-top:4px; font-size:22px; font-weight:500; line-height:1.25; } .ds-kpi-value.is-pos { color:var(--pos,#66800b); }"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Tiny tinted pill for a signed change; 15% of pos or neg.",
+      "html": "<span class=\"ds-chip-pos\">+1.24%</span> <span class=\"ds-chip-neg\">−0.61%</span>",
+      "css": ".ds-chip-pos, .ds-chip-neg { font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; display:inline-block; border-radius:9999px; padding:2px 8px; font-size:12px; font-weight:500; } .ds-chip-pos { color:var(--pos,#66800b); background:color-mix(in oklab, var(--pos,#66800b) 15%, transparent); } .ds-chip-neg { color:var(--neg,#af3029); background:color-mix(in oklab, var(--neg,#af3029) 15%, transparent); }"
+    },
+    {
+      "name": "Icon Rail",
+      "kind": "nav",
+      "refersTo": "rail",
+      "description": "72px sticky rail of 44px icon buttons; active is a raised fill.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-rail-btn is-active\" aria-label=\"Home\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/></svg></button><span class=\"ds-rail-rule\"></span><button class=\"ds-rail-btn\" aria-label=\"S&amp;P 500 / Nasdaq\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"m19 9-5 5-4-4-3 3\"/></svg></button></nav>",
+      "css": ".ds-rail { display:flex; flex-direction:column; align-items:center; gap:6px; width:72px; padding:20px 0; background:var(--rail,#fffcf0); border-right:1px solid var(--border,#e6e4d9); } .ds-rail-btn { display:grid; place-items:center; width:44px; height:44px; border:none; border-radius:12px; background:transparent; color:var(--tx-2,#6f6e69); cursor:pointer; transition:color 150ms ease, background-color 150ms ease; } .ds-rail-btn:hover { background:color-mix(in oklab, var(--raised,#e6e4d9) 60%, transparent); color:var(--tx,#100f0f); } .ds-rail-btn.is-active { background:var(--raised,#e6e4d9); color:var(--tx,#100f0f); } .ds-rail-btn:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; } .ds-rail-rule { width:28px; height:1px; margin:4px 0; background:var(--border,#e6e4d9); }"
+    },
+    {
+      "name": "Go-deeper Row",
+      "kind": "custom",
+      "refersTo": "landing-panel",
+      "description": "Hand-off link row from a summary to a detail page; arrow turns orange on hover.",
+      "html": "<a class=\"ds-deeper\" href=\"#\"><span><b>S&amp;P 500 / Nasdaq</b><small>Same dollars, same dates: who's ahead over time</small></span><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+      "css": ".ds-deeper { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; border-radius:12px; color:var(--tx,#100f0f); text-decoration:none; transition:background-color 150ms ease; } .ds-deeper b { display:block; font-size:13.5px; font-weight:600; } .ds-deeper small { display:block; font-size:12px; color:var(--tx-2,#6f6e69); } .ds-deeper svg { flex:none; color:var(--tx-3,#b7b5ac); transition:color 150ms ease; } .ds-deeper:hover { background:color-mix(in oklab, var(--raised,#e6e4d9) 55%, transparent); } .ds-deeper:hover svg { color:var(--orange,#bc5215); } .ds-deeper:focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }"
+    },
+    {
+      "name": "Chart Legend",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Line-sample legend: solid olive for you, dashed for the benchmark, dotted for money put in.",
+      "html": "<div class=\"ds-legend\"><span><i class=\"ds-l-you\"></i>You</span><span><i class=\"ds-l-bench\"></i>S&amp;P 500</span><span><i class=\"ds-l-in\"></i>Put in</span></div>",
+      "css": ".ds-legend { font-family: var(--font-sans, 'Inter Variable', Inter, system-ui, sans-serif); display:flex; gap:16px; font-size:12px; color:var(--tx-2,#6f6e69); } .ds-legend span { display:flex; align-items:center; gap:6px; } .ds-legend i { display:inline-block; width:14px; } .ds-l-you { border-top:2.5px solid var(--chart,#66800b); } .ds-l-bench { border-top:2px dashed var(--tx-2,#6f6e69); } .ds-l-in { border-top:2px dotted var(--tx-3,#b7b5ac); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Honest Instrument",
+    "overview": "Pecunia looks like a well-made gauge on warm paper: Flexoki's ink-on-cream palette (and its charcoal night inverse), a single olive data colour, and figures set in a monospaced face so every digit lines up. Nothing pulses for attention. The page is a stack of quiet, hairline-bordered cards on a slightly darker paper ground; the content inside them is plain sentences and still charts that say who is ahead and by how much.\n\nDensity is moderate and desktop-first: a 72px icon rail on the left, a 1320px content column with 48px side gutters, 13px body text, 12px labels. Each page opens with a 24px headline and one line of plain explanation, then cards. The landing page is the one place the type scales up (a 52px two-line tagline) and the cards open up (20px corners, more air), because it introduces the product before it operates it.\n\nBoth themes are first-class. Light is cream paper (#f2f0e5 ground, #fffcf0 cards); dark is near-black (#100f0f ground, #1c1b1a cards, #0a0a0a rail). Every colour is a CSS variable that swaps under `.dark`; components never hard-code a hex.",
+    "keyCharacteristics": [
+      "Flexoki warm neutrals in light and dark, swapped wholesale by one `.dark` class.",
+      "One olive data colour for \"you\"; grey and dashed for what you are measured against.",
+      "Orange is the attention colour: the partial month, the compared benchmark, focus, hover hints, the hero figure.",
+      "Green and red mean gain and loss and nothing else.",
+      "Inter for words, JetBrains Mono with tabular numerals for every figure.",
+      "Flat cards with hairline borders; shadows only on things that float.",
+      "Pills for every control; still charts with no entry animation."
+    ],
+    "rules": [
+      {
+        "name": "The Gain-Loss Only Rule",
+        "body": "Olive-as-`--pos` and red-as-`--neg` mark signed outcomes. Never use red for decoration, warnings that aren't losses, or brand.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Selects Rule",
+        "body": "The active state of any control is the inverted ink fill (`--sel` / `--sel-tx`), never orange and never olive.",
+        "section": "colors"
+      },
+      {
+        "name": "The Variables Only Rule",
+        "body": "Components reference `var(--token)` or the Tailwind mapping (`bg-card`, `text-tx-2`, `border-line`); no hex appears in component code. Tints are made with Tailwind opacity (`bg-orange/15`) or `color-mix(in oklab, …)`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Money Rule",
+        "body": "Every dollar amount, percentage, share count, date tick, and ticker field is set in JetBrains Mono with tabular numerals. Words are never set in mono.",
+        "section": "typography"
+      },
+      {
+        "name": "The Answer First Rule",
+        "body": "A figure is introduced by a plain sentence or a 12px ink-2 label, never by a decorative eyebrow above a headline.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only Rule",
+        "body": "A shadow means \"this sits above the page and will go away\". Cards resting in the layout carry a border, never a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Still Charts Rule",
+        "body": "Chart series never animate in (`isAnimationActive={false}` on every series). The numbers are the event; motion would only delay them.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour from the CSS variables in `src/index.css` and let `.dark` swap them; check every new surface in both themes.",
+      "**Do** set every figure in JetBrains Mono with tabular numerals (`.num`), including figures inside sentences.",
+      "**Do** draw the user's own series in solid olive and anything they're compared against in grey or orange, dashed or thinner.",
+      "**Do** use the inverted ink fill (`--sel`) for active and primary states.",
+      "**Do** keep cards flat with a 1px hairline border at 16px radius; reserve shadows for tooltips, popovers and pinned callouts.",
+      "**Do** make controls pills and give pressable ones the `.press` feedback.",
+      "**Do** lead every view with a plain sentence or label carrying the takeaway, then the chart that verifies it."
+    ],
+    "donts": [
+      "**Don't** use green or red for anything but a signed gain or loss.",
+      "**Don't** use orange as a large decorative fill; it appears as a stroke, a small tint (6–15%), a single bar, or text.",
+      "**Don't** animate chart series in or add pulsing, flashing or ticking figures.",
+      "**Don't** put a shadow on a card that rests in the layout.",
+      "**Don't** set words in the monospace or figures in Inter.",
+      "**Don't** hard-code hex values in components."
+    ]
+  }
+}
