@@ -147,7 +147,7 @@ app.put("/api/settings", requireAppHeader, async (c) => {
 
 app.post("/api/refresh", requireAppHeader, async (c) => {
   const body = await c.req.json().catch(() => ({}));
-  const { job, started } = startRefresh(body.mode === "prices" ? "prices" : "full");
+  const { job, started } = startRefresh(body.mode === "prices" || body.mode === "cards" ? body.mode : "full");
   return c.json({ jobId: job.id, job }, started ? 202 : 409);
 });
 app.get("/api/refresh", (c) => c.json(currentJob() ?? { status: "idle" }));

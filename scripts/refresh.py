@@ -3,8 +3,9 @@
   Webull orders + positions (read-only) → rebuild analysis → re-run every saved shadow ticker
   → dip analysis → sector lab → regenerate portfolio-report.html → (if cards are linked) Plaid sync + spending
 
-Usage: uv run python scripts/refresh.py [--prices-only] [EXTRA TICKERS...]
+Usage: uv run python scripts/refresh.py [--prices-only | --cards-only] [EXTRA TICKERS...]
   --prices-only   skip Webull; re-pull prices and rebuild from the orders already on disk
+  --cards-only    only sync card transactions from Plaid and re-analyze spending (seconds)
 Prints "STEP i/n label" lines (parsed by serve.py for the progress bar).
 """
 from __future__ import annotations
@@ -28,6 +29,7 @@ DEFAULT = ["SPY", "QQQ", "COST", "AMZN", "GOOGL", "WMT", "MSFT"]
 def main() -> int:
     args = sys.argv[1:]
     prices_only = "--prices-only" in args
+    cards_only = "--cards-only" in args
     extra = [a.upper() for a in args if not a.startswith("--")]
     saved = sorted(p.stem for p in (ROOT / "data" / "shadows").glob("*.json"))  # e.g. BRK.B.json → "BRK.B"
     tickers = list(dict.fromkeys(DEFAULT + saved + extra))
@@ -43,6 +45,11 @@ def main() -> int:
               ("Analyzing dip buying", py + [str(S / "dip_analysis.py")]),
               ("Scoring sectors and picks", py + [str(S / "sector_lab.py")]),
               ("Building the report", py + [str(S / "build_report.py")])]
+    if cards_only:
+        if not (ROOT / "data" / "plaid" / "items.json").exists():
+            print("FAILED: no cards connected yet (connect one on the Spending page)", flush=True)
+            return 1
+        steps = []
     if (ROOT / "data" / "plaid" / "items.json").exists():  # cards linked on the Spending page
         if not prices_only:
             steps.append(("Syncing card transactions from Plaid", py + [str(S / "fetch_transactions.py")]))

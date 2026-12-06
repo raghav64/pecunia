@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { STATIC, api, useBase, usePositions, useSummary } from "../lib/api";
 import { money, plainPct, shortDate, signedMoney } from "../lib/format";
 import { Skeleton, axisTick } from "../components/ui";
@@ -151,10 +151,13 @@ function GoDeeper({ items }: { items: [string, string, string][] }) {
   );
 }
 
-function Glance({ id, title, sub, children, stretch = false }: { id: string; title: string; sub: string; children: React.ReactNode; stretch?: boolean }) {
+function Glance({ id, title, sub, children, stretch = false, aside }: { id: string; title: string; sub: string; children: React.ReactNode; stretch?: boolean; aside?: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6 pb-14 pt-5">
-      <h2 id={`${id}-h`} className="text-2xl font-[650] tracking-[-0.02em]">{title}</h2>
+      <div className="flex items-baseline justify-between gap-6">
+        <h2 id={`${id}-h`} className="text-2xl font-[650] tracking-[-0.02em]">{title}</h2>
+        {aside}
+      </div>
       <p className="mb-[18px] mt-1 max-w-[70ch] text-tx-2">{sub}</p>
       <div className={`grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)_minmax(0,.95fr)] ${stretch ? "items-stretch" : "items-start"} gap-4 max-[1100px]:grid-cols-1`}>{children}</div>
     </section>
@@ -167,6 +170,36 @@ const Panel = ({ title, note, children, className = "" }: { title?: string; note
     {children}
   </div>
 );
+
+const ago = (iso: string) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`;
+};
+
+/** When the cards last synced, and a one-click sync (cursor-based: only what changed since last time). */
+function CardSync({ items }: { items: SpendingT["items"] }) {
+  const qc = useQueryClient();
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const last = items.map((i) => i.last_sync).filter(Boolean).sort().at(-1);
+  if (!items.length) return null;
+  async function sync() {
+    setState("busy");
+    try {
+      const r = await api<{ ok: boolean }>("/api/plaid/sync", { method: "POST" });
+      setState(r.ok ? "idle" : "error");
+      qc.invalidateQueries({ queryKey: ["spending"] });
+      qc.invalidateQueries({ queryKey: ["plaid-status"] });
+    } catch { setState("error"); }
+  }
+  return (
+    <span className="flex items-center gap-2 text-xs text-tx-2">
+      {state === "error" ? <span className="text-neg">Sync failed: open Spending for details</span> : <span>Cards synced {last ? ago(last) : "never"}</span>}
+      <button onClick={sync} disabled={state === "busy"} className="press inline-flex items-center gap-1.5 rounded-full border border-line-strong px-3 py-1 font-medium text-tx hover:border-orange disabled:opacity-60">
+        <RefreshCw size={12} className={state === "busy" ? "animate-spin" : ""} /> {state === "busy" ? "Syncing…" : "Sync now"}
+      </button>
+    </span>
+  );
+}
 
 function Bars({ rows, max, fmt }: { rows: [string, number][]; max: number; fmt: (v: number) => string }) {
   return (
@@ -252,7 +285,7 @@ function SpendingGlance() {
   const cats = prev ? (Object.entries(prev.byCategory).filter(([, v]) => v > 0).slice(0, 6) as [string, number][]) : [];
   const vs = prev ? prev.total - usual : 0;
   return (
-    <Glance id="spending" stretch title="Your spending at a glance" sub="Every card in one place, compared with your usual month. Card payments and transfers are left out.">
+    <Glance id="spending" stretch aside={STATIC ? undefined : <CardSync items={sp?.items ?? []} />} title="Your spending at a glance" sub="Every card in one place, compared with your usual month. Card payments and transfers are left out.">
       <Panel className="flex flex-col">
         {!sp || !cur ? <Skeleton className="h-52" /> : (
           <>

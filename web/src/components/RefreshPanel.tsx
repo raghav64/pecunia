@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { api } from "../lib/api";
 
@@ -7,6 +7,8 @@ type Job = { id: string; status: "running" | "done" | "error"; step: number; ste
 
 export default function RefreshPanel({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
+  const plaid = useQuery({ queryKey: ["plaid-status"], queryFn: () => api<{ items: unknown[] }>("/api/plaid/status") });
+  const hasCards = (plaid.data?.items.length ?? 0) > 0;
   const [job, setJob] = useState<Job | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
@@ -20,6 +22,8 @@ export default function RefreshPanel({ onClose }: { onClose: () => void }) {
   function follow(id: string) {
     const es = new EventSource(`/api/refresh/${id}/events`);
     const on = (e: MessageEvent) => {
+      // the browser fires its own data-less "error" event when the stream closes; only our events carry data
+      if (typeof e.data !== "string") { if (es.readyState === EventSource.CLOSED) es.close(); return; }
       const j = JSON.parse(e.data) as Job;
       setJob(j);
       if (j.status !== "running") {
@@ -30,7 +34,7 @@ export default function RefreshPanel({ onClose }: { onClose: () => void }) {
     ["progress", "done", "error"].forEach((t) => es.addEventListener(t, on as EventListener));
   }
 
-  async function start(mode: "full" | "prices") {
+  async function start(mode: "full" | "prices" | "cards") {
     setErr(null);
     try {
       const r = await api<{ jobId: string }>("/api/refresh", { method: "POST", body: JSON.stringify({ mode }) });
@@ -49,8 +53,9 @@ export default function RefreshPanel({ onClose }: { onClose: () => void }) {
       </div>
       {!job && (
         <div className="space-y-2">
-          {([["full", "Full refresh", "New trades + positions from Webull (read-only), fresh prices, rebuild every analysis. ~2 min."],
-             ["prices", "Prices only", "Skip Webull; re-pull prices and rebuild from saved trades."]] as const).map(([m, t, d]) => (
+          {([["full", "Full refresh", `New trades + positions from Webull (read-only), fresh prices, rebuild every analysis${hasCards ? ", sync cards" : ""}. ~2 min.`],
+             ...(hasCards ? [["cards", "Cards only", "Pull new card transactions from Plaid and update spending. A few seconds."]] as const : []),
+             ["prices", "Prices only", "Skip Webull and cards; re-pull prices and rebuild from saved trades."]] as const).map(([m, t, d]) => (
             <button key={m} onClick={() => start(m)} className="block w-full rounded-xl border border-line px-3 py-2.5 text-left hover:border-orange hover:bg-raised/50">
               <b className="block text-[13px]">{t}</b><span className="text-xs text-tx-2">{d}</span>
             </button>

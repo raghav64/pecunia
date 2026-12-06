@@ -100,7 +100,7 @@ When `status` becomes `done`, reload the page to get the new embedded data. On `
 | `GET /api/trades` | Trade log, per-symbol P&L, reconciliation vs Webull, legacy sells, data-quality facts (Trades & data page) | file mtime |
 | `GET /api/analysis/benchmarks` · `/dips` · `/sectors` · `/spending` | Contents of `analysis.json` · `dips.json` · `sectors.json` · `spending.json` (404 until built) | file mtime |
 | `GET /api/shadow/:ticker[?refresh=1]` | Same payload as v1 `/api/shadow`; recomputed via `shadow.py` when missing or stale | disk |
-| `POST /api/refresh` `{mode:"full"\|"prices"}` | Start job → `202 {jobId, job}` · `409` if busy · `403` without `X-Pecunia: 1` | — |
+| `POST /api/refresh` `{mode:"full"\|"prices"\|"cards"}` (`cards`: Plaid sync + spending analysis only) | Start job → `202 {jobId, job}` · `409` if busy · `403` without `X-Pecunia: 1` | — |
 | `GET /api/refresh` | Current or last job state, or `{status:"idle"}` | — |
 | `GET /api/refresh/:jobId/events` | SSE: `progress`, `log`, `done`, `error` | push |
 | `GET/PUT /api/settings` | `{theme, watchlist[] (max 8), refreshSeconds (15–300)}`, stored in `data/settings.json`; PUT needs `X-Pecunia: 1` | — |
@@ -117,6 +117,8 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 |---|---|
 | `GET /api/ask/status` | `{configured, provider, model, tools[]}`: the active provider (`gemini` when `GEMINI_API_KEY` is set, else `anthropic`; override with `ASK_PROVIDER`), and the MCP tools it gets. Gemini gets no `list_cards` or `cash_flow`; neither gets `add_category_rule` |
 | `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Gemini (`GEMINI_MODEL`, default `gemini-flash-latest`) or Claude Opus 5.5 (medium effort, server-side refusal fallback); up to 8 tool rounds. Needs `X-Pecunia: 1`; `503` without a key; quota and key errors come back as friendly `error` events |
+
+**Background card sync** (`server/src/autopull.ts`): `fetch_transactions.py` + `spending_analysis.py` at startup when `data/spending.json` is over 6 hours old, then every 6 hours; skipped while a refresh job runs; off with `PECUNIA_AUTO_CARDS=0`.
 
 **Background positions pull** (`server/src/autopull.ts`, no endpoint): runs `fetch_positions.py` at startup when the snapshot is over an hour old, and every 15 minutes during US market hours. It skips while a refresh job is running, is off for demo data, and can be disabled with `PECUNIA_AUTO_POSITIONS=0`.
 

@@ -49,7 +49,7 @@ Pecunia uses three measures that do work:
 
 A React dashboard on a small Node API: live portfolio value, the S&P 500 and Nasdaq today, a watchlist, positions marked to live prices, sector allocation and your lead over the S&P 500. It has light and dark themes, an icon rail with an analysis menu, and a Refresh panel that streams progress. Every analysis page (S&P 500 / Nasdaq, Compare any ticker, Dip buying, Re-orient, Spending, Trades & data) runs natively in React; type any ticker on Compare and the server runs the analysis live.
 
-**Staying current:** prices update live every 30 seconds. Share counts are pulled from Webull automatically (read-only, about 5 seconds): at startup if the snapshot is over an hour old, and every 15 minutes during market hours. The ⟳ Refresh button runs the full rebuild (new trades, every analysis, card sync) on demand.
+**Staying current:** prices update live every 30 seconds. Share counts are pulled from Webull automatically (read-only, about 5 seconds): at startup if the snapshot is over an hour old, and every 15 minutes during market hours. Card transactions sync from Plaid automatically at startup when the last sync is over 6 hours old, then every 6 hours. On demand: **Sync now** on the home page, or ⟳ Refresh → **Cards only** (a few seconds), **Full refresh** (new trades, every analysis and card sync) or **Prices only**.
 
 <p>
 <img src="docs/screens/app-home-light.png" width="49%"> <img src="docs/screens/app-home-dark.png" width="49%">

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ROOT, UV } from "./config.js";
 
 export type JobState = {
-  id: string; mode: "full" | "prices"; status: "running" | "done" | "error";
+  id: string; mode: RefreshMode; status: "running" | "done" | "error";
   step: number; steps: number; label: string; log: string[];
   started: number; finished: number | null;
 };
@@ -17,14 +17,15 @@ bus.setMaxListeners(50);
 
 export const currentJob = () => current;
 
-export function startRefresh(mode: "full" | "prices"): { job: JobState; started: boolean } {
+export type RefreshMode = "full" | "prices" | "cards";
+export function startRefresh(mode: RefreshMode): { job: JobState; started: boolean } {
   if (current?.status === "running") return { job: current, started: false };
   const job: JobState = {
     id: Date.now().toString(36), mode, status: "running", step: 0, steps: 0,
     label: "Starting…", log: [], started: Date.now(), finished: null,
   };
   current = job;
-  const args = ["run", "--quiet", "python", join(ROOT, "scripts", "refresh.py"), ...(mode === "prices" ? ["--prices-only"] : [])];
+  const args = ["run", "--quiet", "python", join(ROOT, "scripts", "refresh.py"), ...(mode === "prices" ? ["--prices-only"] : mode === "cards" ? ["--cards-only"] : [])];
   const child = spawn(UV, args, { cwd: ROOT, env: process.env });
   let buf = "";
   const onData = (chunk: Buffer) => {

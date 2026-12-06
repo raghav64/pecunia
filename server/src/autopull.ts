@@ -3,12 +3,17 @@
  *  - at startup, if the snapshot is more than an hour old
  *  - every 15 minutes during US market hours (Mon–Fri 9:30–16:00 ET, plus a 15-min buffer after the close)
  * Only for your real data/ folder with Webull keys present. Disable with PECUNIA_AUTO_POSITIONS=0.
+ *
+ * Also syncs card transactions from Plaid (cursor-based, only what changed): at startup when the last
+ * sync is over 6 hours old, then every 6 hours. Plaid refreshes card data a few times a day, so more often
+ * buys nothing. Needs connected cards and Plaid keys. Disable with PECUNIA_AUTO_CARDS=0.
  */
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DATA, ROOT, UV } from "./config.js";
 import { currentJob } from "./jobs.js";
+import { configured as plaidConfigured, loadItems, syncSpending } from "./plaid.js";
 
 const SNAP = join(DATA, "positions_snapshot.json");
 const EVERY = 15 * 60_000, STALE = 60 * 60_000;
@@ -43,7 +48,26 @@ export function pullPositions(reason: string): Promise<boolean> {
   });
 }
 
+const SPENDING = join(DATA, "spending.json");
+const CARDS_EVERY = 6 * 60 * 60_000;
+const cardsAge = () => (existsSync(SPENDING) ? Date.now() - statSync(SPENDING).mtimeMs : Infinity);
+async function syncCards(reason: string) {
+  if (currentJob()?.status === "running") return; // a refresh job is already running the pipeline
+  const r = await syncSpending();
+  console.log(`[cards] ${reason}: ${r.ok ? r.log.filter((l) => !l.startsWith("  ")).slice(-2).join(" · ") : "FAILED " + r.log.slice(-1)[0]}`);
+}
+
+function startAutoCards() {
+  if (process.env.PECUNIA_AUTO_CARDS === "0" || DATA !== join(ROOT, "data") || !plaidConfigured() || loadItems().length === 0) {
+    console.log("[cards] auto-sync off" + (loadItems().length === 0 ? " (no cards connected)" : ""));
+    return;
+  }
+  if (cardsAge() > CARDS_EVERY) void syncCards("startup (last sync over 6h ago)");
+  setInterval(() => { if (cardsAge() > CARDS_EVERY) void syncCards("every 6h"); }, 10 * 60_000).unref();
+}
+
 export function startAutoPull() {
+  startAutoCards();
   const real = DATA === join(ROOT, "data");
   if (process.env.PECUNIA_AUTO_POSITIONS === "0" || !real || !process.env.WEBULL_APP_KEY) {
     console.log("[positions] auto-pull off" + (!real ? " (demo data)" : !process.env.WEBULL_APP_KEY ? " (no Webull keys in .env)" : ""));
