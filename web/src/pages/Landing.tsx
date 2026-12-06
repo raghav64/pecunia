@@ -70,7 +70,7 @@ function Intro() {
             Your spending <ArrowRight size={15} />
           </a>
         </div>
-        <div className="mt-10 grid grid-cols-3 border-t border-line pt-[18px] text-[12.5px] text-tx-2">
+        <div className="mt-10 grid grid-cols-3 border-t border-line pt-[18px] text-xs text-tx-2">
           {[["Honest numbers", "Same dollars, same days, every caveat shown."], ["Private by default", STATIC ? "Real data stays on the owner's machine." : "Your data stays on this Mac."], ["Read-only", "It can't trade or move money."]].map(([t, d], i) => (
             <div key={t} className={i ? "border-l border-line pl-[18px]" : "pr-[18px]"}><b className="mb-0.5 block text-[13px] font-semibold text-tx">{t}</b>{d}</div>
           ))}
@@ -93,12 +93,12 @@ function ShadowChart() {
   const tagTop = Math.min(92, Math.max(8, (1 - (last.v + last.spyVal) / 2 / peak) * 100));
   const lead = last.v - last.spyVal;
   return (
-    <figure className="card rounded-[20px] px-6 pb-4 pt-5" aria-label="Your portfolio compared with the same dollars in the S&P 500">
+    <figure className="card px-6 pb-4 pt-5" aria-label="Your portfolio compared with the same dollars in the S&P 500">
       <div className="mb-3 flex items-baseline justify-between">
         <figcaption className="text-[13px] font-semibold">You vs the same dollars in the S&amp;P 500 <span className="font-normal text-tx-2">through {dayLabel(base.end)}</span></figcaption>
         <div className="flex gap-4 text-xs text-tx-2">
           <span className="flex items-center gap-1.5"><i className="w-3.5 border-t-[2.5px] border-chart" />You</span>
-          <span className="flex items-center gap-1.5"><i className="w-3.5 border-t-2 border-dashed border-tx-2" />S&amp;P 500</span>
+          <span className="flex items-center gap-1.5"><i className="w-3.5 border-t-2 border-dashed border-bench" />S&amp;P 500</span>
           <span className="flex items-center gap-1.5"><i className="w-3.5 border-t-2 border-dotted border-tx-3" />Put in</span>
         </div>
       </div>
@@ -107,7 +107,7 @@ function ShadowChart() {
           <ComposedChart data={rows} margin={{ top: 8, right: 104, left: 18, bottom: 0 }}>
             <defs>
               <linearGradient id="landing-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="var(--chart)" stopOpacity={0.22} /><stop offset="1" stopColor="var(--chart)" stopOpacity={0} />
+                <stop offset="0" stopColor="var(--chart-fill)" stopOpacity={0.35} /><stop offset="1" stopColor="var(--chart-fill)" stopOpacity={0.04} />
               </linearGradient>
             </defs>
             <XAxis dataKey="d" ticks={yearTicks} interval={0} tickFormatter={(d) => d.slice(0, 4)} tick={axisTick} axisLine={false} tickLine={false} />
@@ -125,8 +125,8 @@ function ShadowChart() {
               );
             }} />
             <Area dataKey="v" stroke="none" fill="url(#landing-fill)" isAnimationActive={false} />
-            <Line dataKey="inv" stroke="var(--tx-3)" strokeWidth={1.5} strokeDasharray="2 5" dot={false} isAnimationActive={false} />
-            <Line dataKey="spyVal" stroke="var(--tx-2)" strokeWidth={2} strokeDasharray="7 6" dot={endDot(rows.length, "var(--tx-2)")} isAnimationActive={false} />
+            <Line dataKey="inv" stroke="var(--tx-3)" strokeWidth={1.5} strokeDasharray="2 4" dot={false} isAnimationActive={false} />
+            <Line dataKey="spyVal" stroke="var(--bench)" strokeWidth={2} strokeDasharray="5 4" dot={endDot(rows.length, "var(--bench)")} isAnimationActive={false} />
             <Line dataKey="v" stroke="var(--chart)" strokeWidth={2.5} dot={endDot(rows.length, "var(--chart)")} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
@@ -143,7 +143,7 @@ function GoDeeper({ items }: { items: [string, string, string][] }) {
     <nav className="divide-y divide-line">
       {items.map(([to, t, d]) => (
         <Link key={to} to={to} className="group -mx-3 flex items-center justify-between gap-3 rounded-xl px-3 py-[11px] transition-colors hover:bg-raised/55">
-          <span><b className="block text-[13.5px] font-semibold">{t}</b><span className="block text-xs text-tx-2">{d}</span></span>
+          <span><b className="block text-[13px] font-semibold">{t}</b><span className="block text-xs text-tx-2">{d}</span></span>
           <ArrowRight size={16} className="flex-none text-tx-3 transition-colors group-hover:text-orange" />
         </Link>
       ))}
@@ -155,7 +155,7 @@ function Glance({ id, title, sub, children, stretch = false, aside }: { id: stri
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-6 pb-14 pt-5">
       <div className="flex items-baseline justify-between gap-6">
-        <h2 id={`${id}-h`} className="text-2xl font-[650] tracking-[-0.02em]">{title}</h2>
+        <h2 id={`${id}-h`} className="text-2xl font-semibold tracking-[-0.025em]">{title}</h2>
         {aside}
       </div>
       <p className="mb-[18px] mt-1 max-w-[70ch] text-tx-2">{sub}</p>
@@ -165,7 +165,7 @@ function Glance({ id, title, sub, children, stretch = false, aside }: { id: stri
 }
 
 const Panel = ({ title, note, children, className = "" }: { title?: string; note?: string; children: React.ReactNode; className?: string }) => (
-  <div className={`card rounded-[20px] px-[22px] py-5 ${className}`}>
+  <div className={`card px-6 py-5 ${className}`}>
     {title && <h3 className="mb-3 text-[13px] font-semibold">{title}{note && <span className="ml-1.5 font-normal text-tx-2">{note}</span>}</h3>}
     {children}
   </div>
@@ -229,8 +229,8 @@ function PortfolioGlance() {
           <>
             <div className="num text-[34px] font-medium leading-tight tracking-[-0.02em]">{money(value)}</div>
             <div className="mb-3.5 text-[13px] text-tx-2"><span className={`num ${value >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(value - invested)}</span> on {money(invested)} put in{s ? " · live" : ""}</div>
-            <p className="mb-1 text-[11.5px] text-tx-2">Compared at the last full refresh, {dayLabel(base.end)}</p>
-            <dl className="grid grid-cols-[1fr_auto] text-[13.5px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">
+            <p className="mb-1 text-xs text-tx-2">Compared at the last full refresh, {dayLabel(base.end)}</p>
+            <dl className="grid grid-cols-[1fr_auto] text-[13px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">
               <dt>Lead over the S&amp;P 500</dt><dd className={`num ${base.stats.actualValue - base.spy.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.spy.value)}</dd>
               <dt>Lead over the Nasdaq-100</dt><dd className={`num ${base.stats.actualValue - base.qqq.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.qqq.value)}</dd>
               <dt>Your yearly return</dt>
@@ -293,7 +293,7 @@ function SpendingGlance() {
               <b className="num font-semibold">{money(cur.total)}</b> in {monthName(cur.m)}{daysIn ? <> so far ({daysIn} day{daysIn === 1 ? "" : "s"} in)</> : null}.
               {prev && <> {monthName(prev.m)} came to <b className="num font-semibold">{money(prev.total)}</b>, {Math.abs(vs) < usual * 0.05 ? "about your usual" : vs > 0 ? "above your usual" : "below your usual"} of <span className="num">{money(usual)}</span>.</>}
             </p>
-            {usual > 0 && <p className="flex items-center gap-1.5 text-[11.5px] text-tx-2"><i className="w-4 border-t-[1.5px] border-dashed border-tx-2" />usual month · <span className="num">{money(usual)}</span></p>}
+            {usual > 0 && <p className="flex items-center gap-1.5 text-xs text-tx-2"><i className="w-4 border-t-[1.5px] border-dashed border-tx-2" />usual month · <span className="num">{money(usual)}</span></p>}
             <div className="relative mt-3 flex min-h-[150px] flex-1 items-end gap-1.5" role="img" aria-label={`Spending by month, last ${months.length} months`}>
               {months.map((m) => {
                 const partial = m.m === cur.m && daysIn != null, clipped = m.total > cap;
@@ -326,8 +326,8 @@ function SpendingGlance() {
             <ul className="divide-y divide-line">
               {odd.map(({ t, times }) => (
                 <li key={t.id} className="flex justify-between gap-3 py-2.5 first:pt-0.5">
-                  <div className="min-w-0"><b className="block truncate text-[13px] font-semibold">{t.merchant}</b><small className="text-[11.5px] text-tx-2">{dayLabel(t.date)} · {t.category}</small></div>
-                  <div className="text-right"><span className="num text-[13px]">{money(t.amount, 2)}</span><small className="block text-[11.5px] text-orange">{times.toFixed(1)}× typical</small></div>
+                  <div className="min-w-0"><b className="block truncate text-[13px] font-semibold">{t.merchant}</b><small className="text-xs text-tx-2">{dayLabel(t.date)} · {t.category}</small></div>
+                  <div className="text-right"><span className="num text-[13px]">{money(t.amount, 2)}</span><small className="block text-xs text-orange">{times.toFixed(1)}× typical</small></div>
                 </li>
               ))}
             </ul>

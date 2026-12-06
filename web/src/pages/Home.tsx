@@ -34,7 +34,7 @@ function Skeleton({ className = "" }: { className?: string }) {
 
 function Header() {
   const { data: s, error } = useSummary();
-  if (error) return <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>;
+  if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
   const [whole, cents] = money(s.value, 2).split(".");
   const allTime = s.benchmark ? s.value - s.benchmark.netInvested : s.unrealizedPnl;
@@ -46,7 +46,7 @@ function Header() {
           {whole}<span className="text-[28px] text-tx-3">.{cents}</span>
         </div>
         <div className="mt-3 flex items-center gap-2.5 text-[13px]">
-          <span className={`num text-sm ${tone(s.dayChange)}`}>{signedMoney(s.dayChange, 2)}</span>
+          <span className={`num text-[13px] ${tone(s.dayChange)}`}>{signedMoney(s.dayChange, 2)}</span>
           <span className={`num rounded-full px-2 py-0.5 text-xs font-medium ${s.dayChange >= 0 ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>{pct(s.dayChangePct, 2)}</span>
           <span className="text-tx-2">today</span>
           <span className="text-tx-3">·</span>
@@ -172,7 +172,7 @@ function TickerCard({ symbol, q, label }: { symbol: string; q?: Quote | null; la
           <div className="text-[13px] font-semibold">{symbol}</div>
           <div className="max-w-[120px] truncate text-xs text-tx-2">{label ?? q?.name ?? "—"}</div>
         </div>
-        {label && <span className="num rounded-full bg-raised px-1.5 py-0.5 text-[9px] font-medium text-tx-2">INDEX</span>}
+        {label && <span className="num rounded-full bg-raised px-1.5 py-0.5 text-[10.5px] font-medium text-tx-2">INDEX</span>}
       </div>
       <div className="mt-3.5 flex items-end justify-between">
         <div>
@@ -198,7 +198,7 @@ function PositionsTable() {
   const { data, error } = usePositions();
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
-  if (error) return <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>;
+  if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   const rows = (data?.positions ?? []).filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
   const shown = all || q ? rows : rows.slice(0, 8);
   return (
@@ -285,8 +285,8 @@ function BenchCard() {
       <div className={`num text-3xl font-medium ${ahead ? "text-pos" : "text-neg"}`}>{money(Math.abs(b.lead))}</div>
       <div className="text-xs text-tx-3">Same dollars, same dates · as of {b.asOf}</div>
       <div className="flex gap-6 pt-1.5">
-        <div><div className="text-[11px] text-tx-3">Your yearly return</div><div className="num text-base font-medium">{plainPct(b.irr)}</div></div>
-        <div><div className="text-[11px] text-tx-3">S&amp;P 500</div><div className="num text-base font-medium text-tx-2">{plainPct(b.irrSpy)}</div></div>
+        <div><div className="text-[11px] text-tx-3">Your yearly return</div><div className="num text-[15px] font-medium">{plainPct(b.irr)}</div></div>
+        <div><div className="text-[11px] text-tx-3">S&amp;P 500</div><div className="num text-[15px] font-medium text-tx-2">{plainPct(b.irrSpy)}</div></div>
       </div>
       <Link to="/analysis/benchmarks" className="block text-xs font-medium text-orange">Open comparison →</Link>
     </section>

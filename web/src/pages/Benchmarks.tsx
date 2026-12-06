@@ -31,7 +31,7 @@ export default function Benchmarks() {
         </div>
         <Segmented value={t} options={BENCH} onChange={(v) => setParams(v === "SPY" ? {} : { vs: v })} />
       </header>
-      {error && <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>}
+      {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
       {!data && !error && <Skeleton className="h-[640px]" />}
       {data && bench && <ShadowView base={data} b={bench} />}
       {data && <Why data={data} />}
@@ -51,12 +51,12 @@ function Why({ data }: { data: Payload }) {
       <div className="grid grid-cols-3 gap-3">
         <div className="card bg-page/40 px-4 py-3.5">
           <div className="text-xs text-tx-2">Average time your dollars have been invested</div>
-          <div className="num mt-1 text-[26px] font-medium">{w.avgAgeMonths.toFixed(0)} months</div>
+          <div className="num mt-1 text-[22px] font-medium">{w.avgAgeMonths.toFixed(0)} months</div>
           <p className="mt-1 text-xs text-tx-2">The account is {w.accountMonths.toFixed(0)} months old, but a typical dollar has been invested for less than half that time.</p>
         </div>
         <div className="card bg-page/40 px-4 py-3.5">
           <div className="text-xs text-tx-2">Invested in the last 12 months</div>
-          <div className="num mt-1 text-[26px] font-medium">{money(w.lastYear)} <span className="text-base text-tx-2">({Math.round((w.lastYear / w.totalBought) * 100)}%)</span></div>
+          <div className="num mt-1 text-[22px] font-medium">{money(w.lastYear)} <span className="text-[15px] text-tx-2">({Math.round((w.lastYear / w.totalBought) * 100)}%)</span></div>
           <p className="mt-1 text-xs text-tx-2">{money(w.last6m)} of it in the last 6 months. Only {money(w.firstYear)} went in during {w.firstYearLabel}, the period with the biggest gains.</p>
         </div>
         <div className="card bg-page/40 px-4 py-3.5 text-[13px]">

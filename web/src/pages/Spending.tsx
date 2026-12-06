@@ -106,7 +106,7 @@ export default function Spending() {
           {data.isLoading && <Skeleton className="h-[600px]" />}
           {data.data && data.data.months.length > 0 && <Body sp={data.data} />}
           {data.data && data.data.months.length === 0 && status.data?.items.length ? (
-            <div className="card px-6 py-5 text-sm text-tx-2">No posted transactions yet. Plaid can take a few minutes to prepare history for a newly connected card: press Sync in a minute.</div>
+            <div className="card px-6 py-5 text-[13px] text-tx-2">No posted transactions yet. Plaid can take a few minutes to prepare history for a newly connected card: press Sync in a minute.</div>
           ) : null}
         </>
       )}
@@ -143,7 +143,7 @@ function Cards({ status, sp, busy, msg, onConnect, onReconnect, onSync, onRemove
               <div key={it.item_id} className={`group flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${bad ? "border-neg/60" : "border-line"}`}>
                 <span className="grid size-8 place-items-center rounded-lg bg-orange/15 text-orange"><CreditCard size={16} /></span>
                 <div>
-                  <div className="text-[13px] font-semibold">{it.institution}{it.env === "sandbox" && <span className="ml-1.5 rounded bg-raised px-1 text-[10px] font-medium text-tx-3">SANDBOX</span>}</div>
+                  <div className="text-[13px] font-semibold">{it.institution}{it.env === "sandbox" && <span className="ml-1.5 rounded bg-raised px-1 text-[10.5px] font-medium text-tx-3">SANDBOX</span>}</div>
                   <div className="text-[11px] text-tx-2">
                     {accts.map((a) => `··${a.mask}`).join(" ") || "syncing…"}
                     {m?.last_sync && !STATIC && ` · synced ${longDate(m.last_sync.slice(0, 10))}`}
@@ -298,7 +298,7 @@ function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing
                       <Select label="Sort transactions" value={txSort} options={TX_SORTS} onChange={setTxSort} />
                     </div>
                     {tx.length === 0 ? <p className="text-xs text-tx-3">No posted transactions this month.</p> : (
-                      <table className="w-full text-[12.5px]">
+                      <table className="w-full text-xs">
                         <tbody>
                           {tx.map((t) => (
                             <tr key={t.id} className="border-t border-line/60">
@@ -422,7 +422,7 @@ function Transactions({ sp, month }: { sp: SpendingT; month: string }) {
                   <div className="flex items-center gap-2">
                     {t.logo ? <img src={t.logo} alt="" className="size-5 rounded" /> : <span className="size-5 rounded bg-raised" />}
                     <span className="truncate">{t.merchant}</span>
-                    {t.pending && <span className="rounded bg-raised px-1 text-[10px] text-tx-3">PENDING</span>}
+                    {t.pending && <span className="rounded bg-raised px-1 text-[10.5px] text-tx-3">PENDING</span>}
                   </div>
                 </td>
                 <td className="py-1.5 pr-3 text-tx-2" title={t.plaid ?? undefined}>{t.category}</td>

@@ -22,10 +22,10 @@ export default function SpendingTrends() {
         <h1 className="text-2xl font-semibold tracking-tight">Spending trends</h1>
         <p className="mt-1 text-[13px] text-tx-2">Deep dives across months: how each category moves through the year, year over year, which days and cards you spend on, and which merchants are growing.</p>
       </header>
-      {error && <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>}
+      {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
       {isLoading && <Skeleton className="h-[700px]" />}
       {!isLoading && !data?.months.length && (
-        <div className="card px-6 py-5 text-sm text-tx-2">No spending data yet. Connect a card on the <Link to="/analysis/spending" className="underline">Spending</Link> page first.</div>
+        <div className="card px-6 py-5 text-[13px] text-tx-2">No spending data yet. Connect a card on the <Link to="/analysis/spending" className="underline">Spending</Link> page first.</div>
       )}
       {data && data.months.length > 0 && <Body sp={data} />}
     </div>
@@ -78,11 +78,11 @@ function Heatmap({ months, cats }: { months: SpendingT["months"]; cats: string[]
     <Section title="Category × month" sub="Darker = more spending. 'Per category' shades each row against its own peak to show seasonality; 'Overall' compares categories with each other."
       right={<Segmented size="sm" value={scale} options={SCALES} onChange={setScale} />}>
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-[2px] text-[11.5px]">
+        <table className="w-full border-separate border-spacing-[2px] text-xs">
           <thead>
             <tr className="text-[10.5px] text-tx-3">
               <th className="pb-1 pr-2 text-left font-medium">CATEGORY</th>
-              {months.map((m) => <th key={m.m} className="num pb-1 font-medium">{mlab(m.m, false)}{m.m.endsWith("-01") && <div className="text-[9px]">{m.m.slice(0, 4)}</div>}</th>)}
+              {months.map((m) => <th key={m.m} className="num pb-1 font-medium">{mlab(m.m, false)}{m.m.endsWith("-01") && <div className="text-[10.5px]">{m.m.slice(0, 4)}</div>}</th>)}
               <th className="pb-1 pl-2 text-right font-medium">AVG/MO</th>
             </tr>
           </thead>
@@ -142,7 +142,7 @@ function SmallMultiples({ months, cats }: { months: SpendingT["months"]; cats: s
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="num flex justify-between text-[10px] text-tx-3"><span>{mlab(rows[0].m, false)}</span><span>{mlab(rows[rows.length - 1].m, false)}</span></div>
+              <div className="num flex justify-between text-[10.5px] text-tx-3"><span>{mlab(rows[0].m, false)}</span><span>{mlab(rows[rows.length - 1].m, false)}</span></div>
             </div>
           );
         })}
@@ -232,7 +232,7 @@ function CardsByCategory({ txns, cats }: { txns: Txn[]; cats: string[] }) {
   return (
     <Section title="Which card for what" sub="Spending per category on each card over the period. The shading shows each category's main card: useful for checking that every category goes on the card that earns the most for it.">
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-[2px] text-[12.5px]">
+        <table className="w-full border-separate border-spacing-[2px] text-xs">
           <thead><tr className="text-[11px] text-tx-3">
             <th className="pb-1 text-left font-medium">CATEGORY</th>
             {cards.map((a) => <th key={a} className="pb-1 text-right font-medium">{a}</th>)}

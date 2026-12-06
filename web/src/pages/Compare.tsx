@@ -89,15 +89,15 @@ export default function Compare() {
       </section>
 
       {shadow.isFetching && !shadow.data && (
-        <div className="card flex items-center gap-3 px-6 py-5 text-sm text-tx-2">
+        <div className="card flex items-center gap-3 px-6 py-5 text-[13px] text-tx-2">
           <span className="size-4 animate-spin rounded-full border-2 border-orange border-r-transparent" />
           Running the shadow analysis for <b className="text-tx">{t}</b>: fetching prices and replaying {base.data?.stats.nTrades.toLocaleString() ?? "your"} trades…
         </div>
       )}
-      {shadow.error && <div className="card px-6 py-5 text-sm text-neg">{STATIC ? `${(shadow.error as Error).message}.` : <>Couldn't analyze {t}: {(shadow.error as Error).message}. Check the symbol (Yahoo format, e.g. BRK.B, ^GSPC).</>}</div>}
+      {shadow.error && <div className="card px-6 py-5 text-[13px] text-neg">{STATIC ? `${(shadow.error as Error).message}.` : <>Couldn't analyze {t}: {(shadow.error as Error).message}. Check the symbol (Yahoo format, e.g. BRK.B, ^GSPC).</>}</div>}
       {!base.data && <Skeleton className="h-[500px]" />}
       {base.data && bench && aligned && <ShadowView base={base.data} b={bench} />}
-      {base.data && shadow.data && !aligned && <div className="card px-6 py-5 text-sm text-tx-2">This result is from an older data build. Press Refresh to rebuild.</div>}
+      {base.data && shadow.data && !aligned && <div className="card px-6 py-5 text-[13px] text-tx-2">This result is from an older data build. Press Refresh to rebuild.</div>}
 
       <Section title="Leaderboard: same dollars, every ticker you've run" sub="Click a row to open it. Value is what your exact deposits would be worth today.">
         <Leaderboard rows={list.data} you={base.data?.stats} current={t} onPick={(s) => { setParams({ t: s }); scrollTo({ top: 0, behavior: "smooth" }); }} />

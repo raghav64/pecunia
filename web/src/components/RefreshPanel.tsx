@@ -46,7 +46,7 @@ export default function RefreshPanel({ onClose }: { onClose: () => void }) {
   const secs = job ? Math.round(((job.finished ?? Date.now()) - job.started) / 1000) : 0;
 
   return (
-    <div className="absolute bottom-16 left-[84px] w-[380px] rounded-2xl border border-line-strong bg-card p-4 text-sm shadow-2xl shadow-black/30">
+    <div className="absolute bottom-16 left-[84px] w-[380px] rounded-2xl border border-line-strong bg-card p-4 text-[13px] shadow-2xl shadow-black/30">
       <div className="mb-2 flex items-center justify-between">
         <h4 className="font-semibold">{!job ? "Refresh data" : job.status === "running" ? `Refreshing… ${secs}s` : job.status === "done" ? `✓ Updated in ${secs}s` : "Refresh failed"}</h4>
         <button onClick={onClose} className="text-tx-3 hover:text-tx" aria-label="Close"><X size={16} /></button>

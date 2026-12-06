@@ -89,7 +89,7 @@ export default function Sectors() {
         <h1 className="text-2xl font-semibold tracking-tight">Re-orient: would other sectors have helped?</h1>
         <p className="mt-1 text-[13px] text-tx-2">Every number uses your real deposit dates. Pick the date to measure at: results look very different at a market peak than after a sell-off.</p>
       </header>
-      {(sx.error || base.error) && <div className="card p-5 text-sm text-neg">{((sx.error || base.error) as Error).message}</div>}
+      {(sx.error || base.error) && <div className="card p-5 text-[13px] text-neg">{((sx.error || base.error) as Error).message}</div>}
       {!ready && !sx.error && <Skeleton className="h-[700px]" />}
       {ready && <Body sx={sx.data!} base={base.data!} S={series.data!} />}
     </div>
@@ -189,7 +189,7 @@ function Picks({ sx, base, S, e, dates }: { sx: SectorsT; base: BasePayload; S: 
       <div className="mb-4 flex flex-wrap items-end gap-4 text-xs">
         <label className="text-tx-2">Amount<br /><input type="number" min={1} step={100} value={amt} onChange={(ev) => setAmt(Math.max(0, +ev.target.value || 0))} className="num mt-1 w-32 rounded-lg border border-line-strong bg-transparent px-2.5 py-1.5 text-[13px] text-tx outline-none focus:border-orange" /></label>
         <label className="text-tx-2">How<br />
-          <select value={mode} onChange={(ev) => setMode(ev.target.value as "lump" | "dca")} className="mt-1 rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[13px] text-tx outline-none">
+          <select value={mode} onChange={(ev) => setMode(ev.target.value as "lump" | "dca")} className="mt-1 rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[13px] text-tx outline-none hover:border-orange focus:border-orange">
             <option value="lump">Lump sum, once</option><option value="dca">Every month</option>
           </select></label>
         <label className="text-tx-2">Starting<br /><input type="date" value={start} min={dates[0]} max={dates[e]} onChange={(ev) => setStart(ev.target.value)} className="num mt-1 rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[13px] text-tx outline-none" /></label>
@@ -222,7 +222,7 @@ function Picks({ sx, base, S, e, dates }: { sx: SectorsT; base: BasePayload; S: 
                   <td>
                     <Link to={`/analysis/compare?t=${t}`} className="font-semibold hover:text-orange">{t}</Link>{" "}
                     <span className="inline-block max-w-[150px] truncate align-bottom text-xs text-tx-2">{shortName(t, R.name)}</span>
-                    {!etf && i <= 2 && <span className="ml-1.5 rounded-full bg-pos/15 px-1.5 py-0.5 text-[10px] font-medium text-pos">top pick</span>}
+                    {!etf && i <= 2 && <span className="ml-1.5 rounded-full bg-pos/15 px-1.5 py-0.5 text-[10.5px] font-medium text-pos">top pick</span>}
                   </td>
                   <td className="num text-right font-medium">{etf ? "" : (R.score >= 0 ? "+" : "") + R.score.toFixed(2)}</td>
                   <td className="num text-right">{c ? money(c.val) : "–"}</td>
@@ -282,7 +282,7 @@ function MixBuilder({ base, S, e, allTickers, names }: { base: BasePayload; S: S
         {!Object.keys(mix).length && <p className="col-span-4 text-[13px] text-tx-2">No changes: this is your actual portfolio.</p>}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-        <select value={add} onChange={(ev) => setAdd(ev.target.value)} className="rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[13px] outline-none">
+        <select value={add} onChange={(ev) => setAdd(ev.target.value)} className="rounded-lg border border-line-strong bg-card px-2.5 py-1.5 text-[13px] outline-none hover:border-orange focus:border-orange">
           {allTickers.map((t) => <option key={t} value={t}>{t} · {shortName(t, names[t])}</option>)}
         </select>
         <button onClick={() => { if (!(add in mix) && w < 1) { setMix((m) => ({ ...m, [add]: Math.min(0.05, 1 - w) })); setPreset(-1); } }} className="rounded-full bg-sel px-3.5 py-1.5 text-[13px] font-medium text-sel-tx">Add</button>
@@ -345,7 +345,7 @@ function Recs({ sx, base, S, spyPeak }: { sx: SectorsT; base: BasePayload; S: Se
       <div className="space-y-2.5">
         {items.map(([k, h, body]) => (
           <div key={h} className="rounded-xl border border-line px-4 py-3">
-            <h3 className="text-[14px] font-semibold"><span className={`mr-2 rounded-full px-2 py-0.5 text-[10px] font-semibold ${tag[k]}`}>{k}</span>{h}</h3>
+            <h3 className="text-[15px] font-semibold"><span className={`mr-2 rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${tag[k]}`}>{k}</span>{h}</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-tx-2">{body}</p>
           </div>
         ))}

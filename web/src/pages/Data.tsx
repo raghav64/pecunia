@@ -24,7 +24,7 @@ export default function Data() {
         <h1 className="text-2xl font-semibold tracking-tight">Trades &amp; method</h1>
         <p className="mt-1 text-[13px] text-tx-2">Every filled order, how the numbers are calculated, and a check against Webull's positions.</p>
       </header>
-      {error && <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>}
+      {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
       {!data && !error && <Skeleton className="h-[600px]" />}
       {data && <TradeLog d={data} />}
       {data && <PerSymbol rows={data.perSymbol} />}

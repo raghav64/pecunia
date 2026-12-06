@@ -129,7 +129,7 @@ export default function AskBox() {
                     ))}
                   </div>
                 )}
-                <div className="text-[13.5px] leading-relaxed text-tx-2">
+                <div className="text-[13px] leading-relaxed text-tx-2">
                   {t.answer ? <Rich text={t.answer} /> : t.pending && <span className="flex items-center gap-2 text-tx-3"><LoaderCircle size={14} className="animate-spin" /> {t.tools.length ? "Reading your data…" : "Thinking…"}</span>}
                 </div>
                 {t.error && <p className="text-xs text-neg">{t.error}</p>}

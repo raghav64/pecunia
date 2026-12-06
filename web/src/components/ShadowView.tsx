@@ -41,7 +41,7 @@ export default function ShadowView({ base, b }: { base: Base; b: BenchSeries }) 
         <Kpi hero label={lead >= 0 ? `You outperformed ${b.label} by` : `${b.label} outperformed you by`} value={money(Math.abs(lead))}
           sub={lead >= 0 ? `Your picks are worth ${money(lead)} more` : `The same dollars in ${b.ticker} would be worth ${money(-lead)} more`}
           tone={lead >= 0 ? "text-pos" : "text-neg"} />
-        <Kpi label="Yearly return on your money (IRR)" value={<>{pct(S.irr)} <span className="text-base text-tx-2">vs {b.irr == null ? "n/a" : pct(b.irr)}</span></>}
+        <Kpi label="Yearly return on your money (IRR)" value={<>{pct(S.irr)} <span className="text-[15px] text-tx-2">vs {b.irr == null ? "n/a" : pct(b.irr)}</span></>}
           sub={b.irr == null ? "" : `${pts(S.irr - b.irr)} per year`} tone={b.irr != null && S.irr >= b.irr ? "text-pos" : "text-neg"} />
       </div>
       <ValueSection base={base} b={b} showRef={showRef} />

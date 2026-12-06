@@ -30,7 +30,7 @@ export default function Dips() {
         <h1 className="text-2xl font-semibold tracking-tight">Buying the dips</h1>
         <p className="mt-1 text-[13px] text-tx-2">Which months' dollars did best, what the market was doing when you bought, and whether buying during sell-offs paid off.</p>
       </header>
-      {error && <div className="card p-5 text-sm text-neg">{(error as Error).message}</div>}
+      {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
       {!data && !error && <Skeleton className="h-[700px]" />}
       {data && <Body d={data} gainYou={base.data?.stats.gain} />}
     </div>
@@ -45,7 +45,7 @@ function Body({ d, gainYou }: { d: Dips; gainYou?: number }) {
       <div className="grid grid-cols-4 gap-3">
         <Kpi hero label="Total timing edge" value={signedMoney(T.edge)} tone={tone(T.edge)} sub={`${pct(T.edge_pct)} on ${money(T.cost)} of buys vs paying the 3-month average price`} />
         <Kpi label="Bought in dips (S&P ≥5% off its high)" value={money(D.cost)} sub={`${Math.round((D.cost / T.cost) * 100)}% of buys · timing edge ${signedMoney(D.edge)}`} />
-        <Kpi label="Next 6 months: dip buys vs near-high buys" value={<>{pc(D.f6)} <span className="text-base text-tx-2">vs {pc(hi.f6)}</span></>} tone={tone((D.f6 ?? 0) - (hi.f6 ?? 0))} sub="dollar-weighted return over the following 6 months" />
+        <Kpi label="Next 6 months: dip buys vs near-high buys" value={<>{pc(D.f6)} <span className="text-[15px] text-tx-2">vs {pc(hi.f6)}</span></>} tone={tone((D.f6 ?? 0) - (hi.f6 ?? 0))} sub="dollar-weighted return over the following 6 months" />
         <Kpi label="Best month by return" value={mlab(best.m)} sub={`${pct(best.ret)} · biggest $ gain: ${mlab(bigG.m)} (${signedMoney(bigG.gain)})`} />
       </div>
       <MonthChart d={d} />
@@ -67,7 +67,7 @@ function Body({ d, gainYou }: { d: Dips; gainYou?: number }) {
             <div key={e.start} className="rounded-xl border border-line px-4 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`num rounded-full px-2 py-0.5 text-[11px] font-medium ${e.depth >= 0.1 ? "bg-neg/15 text-neg" : "bg-orange/15 text-orange"}`}>−{(e.depth * 100).toFixed(1)}%</span>
-                <h3 className="text-[14px] font-semibold">{e.news?.title ?? "S&P 500 drawdown"}</h3>
+                <h3 className="text-[15px] font-semibold">{e.news?.title ?? "S&P 500 drawdown"}</h3>
                 {!e.end && <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-medium text-tx-2">ongoing</span>}
               </div>
               <div className="mt-1 text-xs text-tx-3">{longDate(e.start)} → low {longDate(e.trough)} → {e.end ? `recovered ${longDate(e.end)}` : "not yet recovered"}</div>
@@ -80,7 +80,7 @@ function Body({ d, gainYou }: { d: Dips; gainYou?: number }) {
               </div>
             </div>
           ))}
-          {!d.episodes.length && <p className="text-sm text-tx-2">No 5%+ sell-offs in this period.</p>}
+          {!d.episodes.length && <p className="text-[13px] text-tx-2">No 5%+ sell-offs in this period.</p>}
         </div>
         <p className="mt-3 text-xs text-tx-3">Explanations come from <code>data/dip_news.json</code> (hand-curated).</p>
       </Section>

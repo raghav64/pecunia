@@ -62,6 +62,18 @@ typography:
     fontWeight: 500
     lineHeight: 1.25
     fontFeature: "tnum"
+  figure-live:
+    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "46px"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "-0.025em"
+    note: "Portfolio page live value only; its cents are set at 28px in ink-3"
+  figure-live-cents:
+    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "28px"
+    fontWeight: 500
+    lineHeight: 1
   figure-hero:
     fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
     fontSize: "34px"
