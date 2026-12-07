@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`animate-pulse rounded-lg bg-raised ${className}`} />;
@@ -53,3 +53,20 @@ export const LegendItem = ({ color, label, dash }: { color: string; label: strin
 
 /** Shared recharts axis styling */
 export const axisTick = { fill: "var(--tx-3)", fontSize: 11, fontFamily: "JetBrains Mono" };
+
+/** "fadein" once, when content replaces a loading placeholder this component actually showed. */
+export function useReveal(ready: boolean) {
+  const showedPlaceholder = useRef(!ready);
+  return ready && showedPlaceholder.current ? "fadein" : "";
+}
+
+/** "tint-up" / "tint-down" for one beat after a live value changes, plus a key that restarts the animation. */
+export function useChangeTint(value: number | undefined) {
+  const prev = useRef(value);
+  const [state, setState] = useState<{ cls: string; n: number }>({ cls: "", n: 0 });
+  useEffect(() => {
+    if (value != null && prev.current != null && value !== prev.current) setState((s) => ({ cls: value > prev.current! ? "tint-up" : "tint-down", n: s.n + 1 }));
+    prev.current = value;
+  }, [value]);
+  return state;
+}

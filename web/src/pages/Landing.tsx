@@ -5,7 +5,7 @@ import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis }
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { STATIC, api, useBase, usePositions, useSummary } from "../lib/api";
 import { money, plainPct, shortDate, signedMoney } from "../lib/format";
-import { Skeleton, axisTick } from "../components/ui";
+import { Skeleton, axisTick, useChangeTint, useReveal } from "../components/ui";
 import { mlab, type SpendingT } from "./Spending";
 
 const asset = (f: string) => `${import.meta.env.BASE_URL}${f}`;
@@ -41,6 +41,8 @@ function Intro() {
   const value = s?.value ?? base?.stats.actualValue;
   const lead = base ? base.stats.actualValue - base.spy.value : undefined; // computed at the last full refresh
   const cur = sp?.months.at(-1);
+  const reveal = useReveal(value != null);
+  const tint = useChangeTint(value);
   return (
     <section className="grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-center gap-14 pb-16 pt-[72px] max-[1100px]:grid-cols-1">
       <div>
@@ -54,9 +56,9 @@ function Intro() {
           month. Every dollar you invest is measured against what the same dollars would have done in the S&amp;P 500, on the same days.
         </p>
         {value == null ? <Skeleton className="mt-6 h-12 w-[420px]" /> : (
-        <p className="mt-6 max-w-[58ch] text-[15px] leading-[1.7]">
+        <p className={`mt-6 max-w-[58ch] text-[15px] leading-[1.7] ${reveal}`}>
             <>
-              Right now your portfolio is worth <b className="num font-semibold">{money(value)}</b>
+              Right now your portfolio is worth <b key={tint.n} className={`num -mx-0.5 rounded px-0.5 font-semibold ${tint.cls}`}>{money(value)}</b>
               {cur && <> and you've spent <b className="num font-semibold">{money(cur.total)}</b> on cards in {monthName(cur.m)} so far</>}.
               {lead != null && base && <> At the last full refresh ({dayLabel(base.end)}) it was <b className={`font-semibold ${lead >= 0 ? "text-pos" : "text-neg"}`}>{money(Math.abs(lead))} {lead >= 0 ? "ahead of" : "behind"}</b> the same dollars in the S&amp;P 500.</>}
             </>
@@ -84,6 +86,7 @@ function Intro() {
 function ShadowChart() {
   const { data: base } = useBase();
   const rows = useMemo(() => base?.series.filter((_, i, a) => i % 2 === 0 || i === a.length - 1), [base]);
+  const reveal = useReveal(!!rows);
   if (!base || !rows) return <Skeleton className="h-[340px] rounded-[20px]" />;
   const last = rows[rows.length - 1];
   // one tick rule in both themes: the start, then the first day of each new year
@@ -93,7 +96,7 @@ function ShadowChart() {
   const tagTop = Math.min(92, Math.max(8, (1 - (last.v + last.spyVal) / 2 / peak) * 100));
   const lead = last.v - last.spyVal;
   return (
-    <figure className="card px-6 pb-4 pt-5" aria-label="Your portfolio compared with the same dollars in the S&P 500">
+    <figure className={`card px-6 pb-4 pt-5 ${reveal}`} aria-label="Your portfolio compared with the same dollars in the S&P 500">
       <div className="mb-3 flex items-baseline justify-between">
         <figcaption className="text-[13px] font-semibold">You vs the same dollars in the S&amp;P 500 <span className="font-normal text-tx-2">through {dayLabel(base.end)}</span></figcaption>
         <div className="flex gap-4 text-xs text-tx-2">
@@ -222,12 +225,13 @@ function PortfolioGlance() {
   const value = s?.value ?? base?.stats.actualValue ?? 0;
   const invested = base?.stats.netInvested ?? 0;
   const total = pos ? pos.positions.reduce((a, p) => a + p.value, 0) + pos.cash : 0;
+  const tint = useChangeTint(s?.value);
   return (
     <Glance id="portfolio" title="Your portfolio at a glance" sub="Value, returns and where the money sits. Each page on the right opens the full analysis.">
       <Panel>
         {!base ? <Skeleton className="h-48" /> : (
           <>
-            <div className="num text-[34px] font-medium leading-tight tracking-[-0.02em]">{money(value)}</div>
+            <div key={tint.n} className={`num -mx-1.5 w-fit rounded-lg px-1.5 text-[34px] font-medium leading-tight tracking-[-0.02em] ${tint.cls}`}>{money(value)}</div>
             <div className="mb-3.5 text-[13px] text-tx-2"><span className={`num ${value >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(value - invested)}</span> on {money(invested)} put in{s ? " · live" : ""}</div>
             <p className="mb-1 text-xs text-tx-2">Compared at the last full refresh, {dayLabel(base.end)}</p>
             <dl className="grid grid-cols-[1fr_auto] text-[13px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">

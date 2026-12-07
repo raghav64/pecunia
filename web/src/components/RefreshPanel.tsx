@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 
 type Job = { id: string; status: "running" | "done" | "error"; step: number; steps: number; label: string; log: string[]; started: number; finished: number | null };
 
-export default function RefreshPanel({ onClose }: { onClose: () => void }) {
+export default function RefreshPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const plaid = useQuery({ queryKey: ["plaid-status"], queryFn: () => api<{ items: unknown[] }>("/api/plaid/status") });
   const hasCards = (plaid.data?.items.length ?? 0) > 0;
@@ -46,7 +46,8 @@ export default function RefreshPanel({ onClose }: { onClose: () => void }) {
   const secs = job ? Math.round(((job.finished ?? Date.now()) - job.started) / 1000) : 0;
 
   return (
-    <div className="absolute bottom-16 left-[84px] w-[380px] rounded-2xl border border-line-strong bg-card p-4 text-[13px] shadow-2xl shadow-black/30">
+    <div className="pop absolute bottom-16 left-[84px] w-[380px] origin-bottom-left rounded-2xl border border-line-strong bg-card p-4 text-[13px] shadow-2xl shadow-black/30"
+      data-open={open} aria-hidden={!open} inert={!open} style={{ ["--pop-open" as string]: "200ms", ["--pop-close" as string]: "150ms" }}>
       <div className="mb-2 flex items-center justify-between">
         <h4 className="font-semibold">{!job ? "Refresh data" : job.status === "running" ? `Refreshing… ${secs}s` : job.status === "done" ? `✓ Updated in ${secs}s` : "Refresh failed"}</h4>
         <button onClick={onClose} className="text-tx-3 hover:text-tx" aria-label="Close"><X size={16} /></button>

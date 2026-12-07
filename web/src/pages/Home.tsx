@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { STATIC, useHistory, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
+import { useChangeTint, useReveal } from "../components/ui";
 
 const RANGES = ["1W", "1M", "3M", "YTD", "1Y", "ALL"] as const;
 const INDEXES = [["SPY", "S&P 500"], ["QQQ", "Nasdaq-100"]] as const;
@@ -34,15 +35,17 @@ function Skeleton({ className = "" }: { className?: string }) {
 
 function Header() {
   const { data: s, error } = useSummary();
+  const tint = useChangeTint(s?.value);
+  const reveal = useReveal(!!s);
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
   const [whole, cents] = money(s.value, 2).split(".");
   const allTime = s.benchmark ? s.value - s.benchmark.netInvested : s.unrealizedPnl;
   return (
-    <header className="flex items-end justify-between">
+    <header className={`flex items-end justify-between ${reveal}`}>
       <div>
         <div className="text-[13px] text-tx-2">Total portfolio value</div>
-        <div className="num mt-1 text-[46px] font-medium leading-none tracking-tight">
+        <div key={tint.n} className={`num -mx-1.5 mt-1 w-fit rounded-lg px-1.5 text-[46px] font-medium leading-none tracking-tight ${tint.cls}`}>
           {whole}<span className="text-[28px] text-tx-3">.{cents}</span>
         </div>
         <div className="mt-3 flex items-center gap-2.5 text-[13px]">

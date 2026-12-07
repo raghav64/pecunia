@@ -60,8 +60,9 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
         {theme.dark ? <Sun size={20} /> : <Moon size={20} />}
       </RailButton>
 
-      {menu && (
-        <div className="absolute left-[84px] top-24 w-[340px] rounded-2xl border border-line-strong bg-card p-2 shadow-2xl shadow-black/30">
+      {(
+        <div className="pop absolute left-[84px] top-24 w-[340px] origin-top-left rounded-2xl border border-line-strong bg-card p-2 shadow-2xl shadow-black/30"
+          data-open={menu} aria-hidden={!menu} inert={!menu}>
           {(["invest", "spend"] as const).map((g) => (
             <div key={g}>
           <div className="px-3 pb-2 pt-2 text-[10.5px] font-semibold uppercase tracking-wider text-tx-2">{g === "invest" ? "INVEST" : "SPEND"}</div>
@@ -82,7 +83,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
           ))}
         </div>
       )}
-      {refresh && <RefreshPanel onClose={() => setRefresh(false)} />}
+      {!STATIC && <RefreshPanel open={refresh} onClose={() => setRefresh(false)} />}
     </aside>
   );
 }

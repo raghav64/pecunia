@@ -46,3 +46,30 @@ body { @apply bg-page text-tx font-sans antialiased; }
 ::selection { background: color-mix(in oklab, var(--orange) 35%, transparent); }
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .press, .press:active { transition: none; transform: none; } }
+
+/* ---- Motion (approved in the motion lab; Emil Kowalski's recipes). Calm: only feedback, origin and state. ---- */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+/* 1-2: menus and panels grow from the button that opened them (set transform-origin per use) */
+.pop { --pop-open: 150ms; --pop-close: 100ms; opacity: 0; transform: scale(0.96); visibility: hidden; pointer-events: none;
+  transition: opacity var(--pop-close) var(--ease-out), transform var(--pop-close) var(--ease-out), visibility 0s linear var(--pop-close); }
+.pop[data-open="true"] { opacity: 1; transform: none; visibility: visible; pointer-events: auto;
+  transition: opacity var(--pop-open) var(--ease-out), transform var(--pop-open) var(--ease-out), visibility 0s; }
+/* 3: expanding rows open instead of snapping */
+.drill { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 200ms var(--ease-out), opacity 200ms var(--ease-out); }
+.drill[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.drill > * { overflow: hidden; min-height: 0; }
+.chev { transition: transform 200ms var(--ease-out); }
+/* 4: a live value tints when it updates; the number itself never moves */
+@keyframes tint-up { from { background-color: color-mix(in oklab, var(--pos) 22%, transparent); } to { background-color: transparent; } }
+@keyframes tint-down { from { background-color: color-mix(in oklab, var(--neg) 22%, transparent); } to { background-color: transparent; } }
+.tint-up { animation: tint-up 700ms ease-out; }
+.tint-down { animation: tint-down 700ms ease-out; }
+/* 5: content fades in over its placeholder (only after a placeholder was shown) */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fadein { animation: fade-in 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .pop[data-open="true"] { transform: none; transition-duration: 75ms, 0s, 0s; }
+  .drill { transition: opacity 100ms ease-out; }
+  .chev { transition: none; }
+  .fadein { animation-duration: 90ms; }
+}

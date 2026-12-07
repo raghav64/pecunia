@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Rail from "./components/Rail";
 import Home from "./pages/Home";
 import Landing from "./pages/Landing";
+import MotionLab from "./pages/MotionLab";
 import Benchmarks from "./pages/Benchmarks";
 import Compare from "./pages/Compare";
 import Dips from "./pages/Dips";
@@ -37,6 +38,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/portfolio" element={<Home />} />
+          {import.meta.env.DEV && <Route path="/lab/motion" element={<MotionLab />} />}
           {ANALYSES.map(({ slug, page: Page }) => <Route key={slug} path={`/analysis/${slug}`} element={<Page />} />)}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

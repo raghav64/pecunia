@@ -5,7 +5,7 @@ import { ChevronRight, CreditCard, Link2, RefreshCw, Trash2 } from "lucide-react
 import { Link } from "react-router-dom";
 import { STATIC, api } from "../lib/api";
 import { longDate, money, plainPct, signedMoney } from "../lib/format";
-import { Kpi, Section, Segmented, Skeleton, axisTick } from "../components/ui";
+import { Kpi, Section, Segmented, Skeleton, axisTick, useReveal } from "../components/ui";
 import AskBox from "../components/AskBox";
 
 type Item = { item_id: string; institution: string; env: string; created: string };
@@ -53,6 +53,7 @@ export default function Spending() {
   const qc = useQueryClient();
   const status = useQuery({ queryKey: ["plaid-status"], queryFn: () => api<Status>("/api/plaid/status") });
   const data = useQuery({ queryKey: ["spending"], queryFn: () => api<SpendingT>("/api/analysis/spending").catch(() => null) });
+  const reveal = useReveal(!!data.data);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -104,7 +105,7 @@ export default function Spending() {
             onRemove={(it) => { if (confirm(`Disconnect ${it.institution}? Its transactions will be deleted from this Mac.`)) after(api(`/api/plaid/items/${it.item_id}`, { method: "DELETE" }), "Disconnecting…"); }} />
           {data.data && data.data.months.length > 0 && <AskBox />}
           {data.isLoading && <Skeleton className="h-[600px]" />}
-          {data.data && data.data.months.length > 0 && <Body sp={data.data} />}
+          {data.data && data.data.months.length > 0 && <div className={`space-y-5 ${reveal}`}><Body sp={data.data} /></div>}
           {data.data && data.data.months.length === 0 && status.data?.items.length ? (
             <div className="card px-6 py-5 text-[13px] text-tx-2">No posted transactions yet. Plaid can take a few minutes to prepare history for a newly connected card: press Sync in a minute.</div>
           ) : null}
@@ -159,11 +160,11 @@ function Cards({ status, sp, busy, msg, onConnect, onReconnect, onSync, onRemove
           <p className="max-w-sm text-right text-xs text-tx-2">Sample data: made-up cards and transactions. On your own machine, Connect a card opens Plaid and imports your real history.</p>
         ) : <div className="flex gap-2">
           {status.items.length > 0 && (
-            <button onClick={onSync} disabled={!!busy} className="flex items-center gap-1.5 rounded-full border border-line-strong px-4 py-2 text-[13px] font-medium hover:border-orange disabled:opacity-50">
+            <button onClick={onSync} disabled={!!busy} className="press flex items-center gap-1.5 rounded-full border border-line-strong px-4 py-2 text-[13px] font-medium hover:border-orange disabled:opacity-50">
               <RefreshCw size={14} className={busy ? "animate-spin" : ""} /> Sync
             </button>
           )}
-          <button onClick={onConnect} disabled={!!busy} className="flex items-center gap-1.5 rounded-full bg-sel px-4 py-2 text-[13px] font-medium text-sel-tx disabled:opacity-50">
+          <button onClick={onConnect} disabled={!!busy} className="press flex items-center gap-1.5 rounded-full bg-sel px-4 py-2 text-[13px] font-medium text-sel-tx disabled:opacity-50">
             <Link2 size={14} /> Connect a card
           </button>
         </div>}
@@ -242,8 +243,9 @@ function Body({ sp }: { sp: SpendingT }) {
 function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing: Month[] }) {
   const [sort, setSort] = useState<(typeof CAT_SORTS)[number][0]>("spent");
   const [open, setOpen] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null); // stays rendered while it closes, so the close animates
   const [txSort, setTxSort] = useState<TxSort>("high");
-  useEffect(() => setOpen(null), [cur.m]);
+  useEffect(() => { setOpen(null); setShown(null); }, [cur.m]);
   const last12 = sp.months.slice(Math.max(0, sp.months.indexOf(cur) - 11), sp.months.indexOf(cur) + 1);
   const monthTx = useMemo(() => sp.transactions.filter((t) => t.date.startsWith(cur.m) && !t.excluded && !t.pending), [sp, cur.m]);
   const cats = Object.keys({ ...Object.fromEntries(trailing.flatMap((m) => Object.keys(m.byCategory).map((c) => [c, 0]))), ...cur.byCategory })
@@ -272,12 +274,17 @@ function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing
           {cats.map((r) => {
             const big = r.d != null && r.a != null && Math.abs(r.d) > Math.max(40, 0.3 * r.a);
             const isOpen = open === r.c;
-            const tx = isOpen ? sortTx(monthTx.filter((t) => t.category === r.c), txSort) : [];
+            const tx = shown === r.c ? sortTx(monthTx.filter((t) => t.category === r.c), txSort) : [];
             return [
-              <tr key={r.c} onClick={() => setOpen(isOpen ? null : r.c)} aria-expanded={isOpen}
+              <tr key={r.c} onClick={() => {
+                  if (isOpen) return setOpen(null);
+                  // mount the row closed, then open it on the next frame so the height can transition
+                  setShown(r.c); setOpen(null);
+                  requestAnimationFrame(() => requestAnimationFrame(() => setOpen(r.c)));
+                }} aria-expanded={isOpen}
                 className={`cursor-pointer border-b border-line hover:bg-raised/50 ${isOpen ? "bg-raised/60" : ""}`}>
                 <td className="py-2 font-medium">
-                  <span className="flex items-center gap-1.5"><ChevronRight size={14} className={`text-tx-3 transition-transform ${isOpen ? "rotate-90" : ""}`} />{r.c}</span>
+                  <span className="flex items-center gap-1.5"><ChevronRight size={14} className={`chev text-tx-3 ${isOpen ? "rotate-90" : ""}`} />{r.c}</span>
                 </td>
                 <td className="px-3 py-2"><div className="h-2 rounded-full bg-chart" style={{ width: `${Math.max(0, (r.v / max) * 100)}%`, opacity: 0.8 }} /></td>
                 <td className="num py-2 text-right">{money(r.v)}</td>
@@ -290,9 +297,12 @@ function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing
                   </div>
                 </td>
               </tr>,
-              isOpen && (
-                <tr key={r.c + "-tx"} className="border-b border-line bg-raised/30">
-                  <td colSpan={5} className="px-4 pb-3 pt-2">
+              shown === r.c && (
+                <tr key={r.c + "-tx"} className={isOpen ? "border-b border-line bg-raised/30" : ""}>
+                  <td colSpan={5} className="p-0">
+                   <div className="drill" data-open={isOpen} aria-hidden={!isOpen}>
+                   <div>
+                   <div className="px-4 pb-3 pt-2">
                     <div className="mb-2 flex items-center justify-between text-xs text-tx-2">
                       <span>{tx.length} transaction{tx.length === 1 ? "" : "s"} in {r.c} · {mlab(cur.m)}{r.a != null && ` · usually ${money(r.a)}/mo`}</span>
                       <Select label="Sort transactions" value={txSort} options={TX_SORTS} onChange={setTxSort} />
@@ -311,6 +321,9 @@ function Categories({ sp, cur, trailing }: { sp: SpendingT; cur: Month; trailing
                         </tbody>
                       </table>
                     )}
+                   </div>
+                   </div>
+                   </div>
                   </td>
                 </tr>
               ),

@@ -68,7 +68,7 @@ export default function Compare() {
               const d = byT[s], lead = d ? you - d.value : 0;
               return (
                 <button key={s} onClick={() => setParams({ t: s })}
-                  className={`rounded-xl border px-3.5 py-2 text-left transition-colors ${s === t ? "border-orange bg-orange/10" : "border-line hover:border-line-strong"}`}>
+                  className={`press rounded-xl border px-3.5 py-2 text-left ${s === t ? "border-orange bg-orange/10" : "border-line hover:border-line-strong"}`}>
                   <div className={`text-[13px] font-semibold ${s === t ? "text-orange" : ""}`}>{s}</div>
                   <div className={`num text-[11px] ${d ? (lead >= 0 ? "text-pos" : "text-neg") : "text-tx-3"}`}>
                     {!d ? "not run yet" : lead >= 0 ? `You +${money(lead)}` : `${s} +${money(-lead)}`}
