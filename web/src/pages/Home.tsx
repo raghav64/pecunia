@@ -301,7 +301,8 @@ function PositionsTable() {
   const { data, error } = usePositions();
   const [broker] = useBroker();
   const { inView, isGroup } = useViews();
-  const perBroker = !isGroup(broker); // the broker tabs also show your average price per share
+  // average price per share: every view except All accounts (in combined views it's the cost-weighted average across accounts)
+  const perBroker = broker !== "All accounts";
   const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
@@ -324,7 +325,7 @@ function PositionsTable() {
         <thead>
           <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
             <th className="pb-2 text-left font-medium">SYMBOL</th>
-            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="pb-2 text-right font-medium">{h}</th>)}
+            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="whitespace-nowrap pb-2 pl-5 text-right font-medium">{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -334,16 +335,16 @@ function PositionsTable() {
               <td className="py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="num grid size-8 place-items-center rounded-full bg-raised text-[11px] font-medium text-tx-2">{p.symbol.slice(0, 2)}</span>
-                  <div><div className="font-semibold">{p.symbol}</div><div className="text-xs text-tx-2">{p.name}{multiAccount && <span className="text-tx-2"> · {p.accounts.length > 1 ? `${p.accounts.length} accounts` : p.accounts[0]}</span>}</div></div>
+                  <div className="min-w-0"><div className="font-semibold">{p.symbol}</div><div className="max-w-[300px] truncate text-xs text-tx-2" title={`${p.name} · ${p.accounts.join(", ")}`}>{p.name}{multiAccount && <span className="text-tx-2"> · {p.accounts.length > 1 ? `${p.accounts.length} accounts` : p.accounts[0]}</span>}</div></div>
                 </div>
               </td>
-              <td className="num text-right text-tx-2">{p.qty.toFixed(3)}</td>
-              {perBroker && <td className="num text-right text-tx-2">{p.avgCost > 0 ? money(p.avgCost, 2) : "–"}</td>}
-              <td className="num text-right">{money(p.price, 2)}</td>
-              <td className={`num text-right ${tone(p.dayPct)}`}>{pct(p.dayPct)}</td>
-              <td className="num text-right font-medium">{money(p.value)}</td>
-              <td className="num text-right text-tx-2">{plainPct(p.weight, 1)}</td>
-              <td className="text-right">
+              <td className="num whitespace-nowrap pl-5 text-right text-tx-2">{p.qty.toFixed(3)}</td>
+              {perBroker && <td className="num whitespace-nowrap pl-5 text-right text-tx-2">{p.avgCost > 0 ? money(p.avgCost, 2) : "–"}</td>}
+              <td className="num whitespace-nowrap pl-5 text-right">{money(p.price, 2)}</td>
+              <td className={`num whitespace-nowrap pl-5 text-right ${tone(p.dayPct)}`}>{pct(p.dayPct)}</td>
+              <td className="num whitespace-nowrap pl-5 text-right font-medium">{money(p.value)}</td>
+              <td className="num whitespace-nowrap pl-5 text-right text-tx-2">{plainPct(p.weight, 1)}</td>
+              <td className="whitespace-nowrap pl-5 text-right">
                 <div className={`num ${tone(p.gain)}`}>{signedMoney(p.gain)}</div>
                 <div className="num text-[11px] text-tx-2">{pct(p.gainPct)}</div>
               </td>
