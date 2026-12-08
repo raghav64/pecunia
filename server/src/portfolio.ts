@@ -4,7 +4,7 @@
  * (brokers.ts). The analysis (benchmarks, returns) is built from Webull's trade history only.
  */
 import { join } from "node:path";
-import { DATA, instruments, readJson } from "./config.js";
+import { DATA, getSettings, instruments, readJson } from "./config.js";
 import { getQuotes, type Quote } from "./quotes.js";
 import { brokersSnapshot } from "./brokers.js";
 
@@ -108,7 +108,11 @@ export async function summary() {
     g.accounts.push(acc.name); g.value += value; g.cash += acc.cash; g.dayChange += day; g.gain += gain; g.invested += invested; g.count += own.length;
     brokers.set(broker, g);
   }
-  const byBroker = [...brokers.values()].map((g) => ({ ...g, dayChangePct: g.value - g.dayChange ? g.dayChange / (g.value - g.dayChange) : 0, gainPct: g.invested ? g.gain / g.invested : 0 }));
+  const order = getSettings().brokerOrder ?? [];
+  const rank = (b: string) => (order.includes(b) ? order.indexOf(b) : order.length);
+  const byBroker = [...brokers.values()]
+    .map((g) => ({ ...g, dayChangePct: g.value - g.dayChange ? g.dayChange / (g.value - g.dayChange) : 0, gainPct: g.invested ? g.gain / g.invested : 0 }))
+    .sort((a, b) => rank(a.broker) - rank(b.broker) || a.broker.localeCompare(b.broker));
   const sum = (k: "value" | "cash" | "dayChange" | "gain" | "invested" | "count") => byBroker.reduce((t, g) => t + g[k], 0);
   const total: BrokerTotal = {
     broker: "All accounts", source: "all", accounts: byBroker.flatMap((g) => g.accounts), value: sum("value"), cash: sum("cash"),

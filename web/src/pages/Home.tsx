@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Position, type Quote } from "../lib/api";
+import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type BrokerTotal, type HistoryPoint, type Position, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 import { useChangeTint, useReveal } from "../components/ui";
 import Accounts from "../components/Accounts";
@@ -15,11 +15,32 @@ function useBroker(): [string, (b: string) => void] {
   const b = params.get("broker") ?? "All accounts";
   return [b, (v) => { if (v === "All accounts") params.delete("broker"); else params.set("broker", v); setParams(params, { replace: true }); }];
 }
-const inBroker = (broker: string, account: string) => broker === "All accounts" || brokerOf(account) === broker;
+/**
+ * Views: "All accounts", combined groups from settings (e.g. Trading = Webull + Robinhood), then each broker in
+ * the settings' order. inView decides whether an account belongs to the selected view.
+ */
+function useViews() {
+  const { data: settings } = useSettings();
+  const { data: s } = useSummary();
+  const order = settings?.brokerOrder ?? [];
+  const rank = (b: string) => (order.includes(b) ? order.indexOf(b) : order.length);
+  const brokers = [...(s?.byBroker ?? [])].sort((a, b) => rank(a.broker) - rank(b.broker) || a.broker.localeCompare(b.broker));
+  const present = new Set(brokers.map((b) => b.broker));
+  const groups = (settings?.accountGroups ?? []).filter((g) => g.brokers.filter((b) => present.has(b)).length > 1); // needs 2+ connected brokers
+  const inView = (view: string, account: string) => {
+    if (view === "All accounts") return true;
+    const g = groups.find((x) => x.name === view);
+    return g ? g.brokers.includes(brokerOf(account)) : brokerOf(account) === view;
+  };
+  const isGroup = (view: string) => view === "All accounts" || groups.some((g) => g.name === view);
+  return { brokers, groups, inView, isGroup };
+}
 
 export default function Home() {
   const [broker] = useBroker();
-  const webullView = broker === "All accounts" || broker === "Webull";
+  const { groups } = useViews();
+  // the value-history chart and the S&P card describe Webull's history: shown wherever Webull is part of the view
+  const webullView = broker === "All accounts" || broker === "Webull" || groups.some((g) => g.name === broker && g.brokers.includes("Webull"));
   const settings = useSettings();
   const watch = settings.data?.watchlist ?? [];
   const symbols = ["SPY", "QQQ", ...watch];
@@ -52,31 +73,42 @@ function Skeleton({ className = "" }: { className?: string }) {
 function Header() {
   const { data: s, error } = useSummary();
   const [broker, setBroker] = useBroker();
+  const { brokers, groups } = useViews();
   const tint = useChangeTint(broker === "All accounts" ? s?.value : s?.byBroker?.find((b) => b.broker === broker)?.value);
   const reveal = useReveal(!!s);
   const since = useSinceYear();
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
-  const brokers = s.byBroker ?? [];
-  const g = (broker === "All accounts" ? s.total : brokers.find((b) => b.broker === broker)) ?? s.total;
+  const groupDef = groups.find((x) => x.name === broker);
+  // a combined view adds up its brokers' totals
+  const combine = (bs: BrokerTotal[], name: string): BrokerTotal => {
+    const value = bs.reduce((t, b) => t + b.value, 0), day = bs.reduce((t, b) => t + b.dayChange, 0);
+    const gain = bs.reduce((t, b) => t + b.gain, 0), invested = bs.reduce((t, b) => t + b.invested, 0);
+    return {
+      broker: name, source: "all", accounts: bs.flatMap((b) => b.accounts), value, cash: bs.reduce((t, b) => t + b.cash, 0), dayChange: day,
+      dayChangePct: value - day ? day / (value - day) : 0, gain, invested, gainPct: invested ? gain / invested : 0, count: bs.reduce((t, b) => t + b.count, 0),
+      basis: bs.every((b) => b.basis === "deposits") ? "deposits" : bs.every((b) => b.basis === "cost") ? "cost" : "mixed",
+    };
+  };
+  const g = (broker === "All accounts" ? s.total : groupDef ? combine(brokers.filter((b) => groupDef.brokers.includes(b.broker)), broker) : brokers.find((b) => b.broker === broker)) ?? s.total;
   const value = g?.value ?? s.value, day = g?.dayChange ?? s.dayChange, dayPct = g?.dayChangePct ?? s.dayChangePct;
   const allTime = g ? g.gain : s.benchmark ? s.value - s.benchmark.netInvested : s.unrealizedPnl;
   const invested = g?.invested ?? s.benchmark?.netInvested ?? 0;
   const [whole, cents] = money(value, 2).split(".");
   const basisText = !g || g.basis === "deposits" ? "put in" : g.basis === "cost" ? "cost of current holdings" : "(Webull deposits + other brokers' cost)";
-  const showIrr = s.benchmark && (broker === "All accounts" || broker === "Webull");
+  const showIrr = s.benchmark && (broker === "All accounts" || broker === "Webull" || !!groupDef?.brokers.includes("Webull"));
   return (
     <header className={`flex items-end justify-between ${reveal}`}>
       <div>
         {brokers.length > 1 && (
           <div className="mb-3 inline-flex gap-0.5 rounded-full bg-raised/70 p-1" role="tablist" aria-label="Account">
-            {["All accounts", ...brokers.map((b) => b.broker)].map((b) => (
+            {["All accounts", ...groups.map((x) => x.name), ...brokers.map((b) => b.broker)].map((b) => (
               <button key={b} role="tab" aria-selected={b === broker} onClick={() => setBroker(b)}
                 className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${b === broker ? "bg-sel text-sel-tx" : "text-tx-2 hover:text-tx"}`}>{b}</button>
             ))}
           </div>
         )}
-        <div className="text-[13px] text-tx-2">{broker === "All accounts" ? (brokers.length > 1 ? `Total across ${g?.accounts.length ?? ""} accounts` : "Total portfolio value") : `${broker} · ${g?.accounts.length ?? 1} account${(g?.accounts.length ?? 1) === 1 ? "" : "s"}`}</div>
+        <div className="text-[13px] text-tx-2">{broker === "All accounts" ? (brokers.length > 1 ? `Total across ${g?.accounts.length ?? ""} accounts` : "Total portfolio value") : groupDef ? `${broker}: ${groupDef.brokers.filter((b) => brokers.some((x) => x.broker === b)).join(" + ")} · ${g?.accounts.length} accounts` : `${broker} · ${g?.accounts.length ?? 1} account${(g?.accounts.length ?? 1) === 1 ? "" : "s"}`}</div>
         <div key={tint.n} className={`num -mx-1.5 mt-1 w-fit rounded-lg px-1.5 text-[46px] font-medium leading-none tracking-tight ${tint.cls}`}>
           {whole}<span className="text-[28px] text-tx-3">.{cents}</span>
         </div>
@@ -91,7 +123,7 @@ function Header() {
           <div className="mt-1.5 text-[13px] text-tx-2">
             <span className={`num font-medium ${tone(allTime)}`}>{pct(allTime / invested, 1)}</span> total gain on{" "}
             <span className="num">{money(invested)}</span> {basisText}
-            {showIrr && <><span className="text-tx-3"> · </span>yearly return{since ? ` since ${since}` : ""}{brokers.length > 1 && broker === "All accounts" ? " (Webull)" : ""} <span className="num">{plainPct(s.benchmark!.irr, 1)}</span></>}
+            {showIrr && <><span className="text-tx-3"> · </span>yearly return{since ? ` since ${since}` : ""}{brokers.length > 1 && broker !== "Webull" ? " (Webull)" : ""} <span className="num">{plainPct(s.benchmark!.irr, 1)}</span></>}
           </div>
         )}
       </div>
@@ -268,13 +300,14 @@ function mergeBySymbol(rows: Position[], merge: boolean, cash: number): Row[] {
 function PositionsTable() {
   const { data, error } = usePositions();
   const [broker] = useBroker();
-  const perBroker = broker !== "All accounts"; // the broker tabs also show your average price per share
+  const { inView, isGroup } = useViews();
+  const perBroker = !isGroup(broker); // the broker tabs also show your average price per share
   const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
-  const cash = (data?.accounts ?? []).filter((a) => inBroker(broker, a.name)).reduce((t, a) => t + a.cash, 0);
-  const mine = mergeBySymbol((data?.positions ?? []).filter((p) => inBroker(broker, p.account)), broker === "All accounts", cash);
+  const cash = (data?.accounts ?? []).filter((a) => inView(broker, a.name)).reduce((t, a) => t + a.cash, 0);
+  const mine = mergeBySymbol((data?.positions ?? []).filter((p) => inView(broker, p.account)), isGroup(broker), cash);
   const rows = mine.filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
   const shown = all || q ? rows : rows.slice(0, 8);
   return (
@@ -330,18 +363,19 @@ function PositionsTable() {
 function Allocation() {
   const { data } = usePositions();
   const [broker] = useBroker();
-  // recomputed for the selected broker: sector share of its positions plus its cash
+  const { inView } = useViews();
+  // recomputed for the selected view: sector share of its positions plus its cash
   const a = useMemo(() => {
     if (!data) return [];
     if (broker === "All accounts" || !data.accounts) return data.allocation;
-    const rows = data.positions.filter((p) => inBroker(broker, p.account));
-    const cash = data.accounts.filter((x) => inBroker(broker, x.name)).reduce((t, x) => t + x.cash, 0);
+    const rows = data.positions.filter((p) => inView(broker, p.account));
+    const cash = data.accounts.filter((x) => inView(broker, x.name)).reduce((t, x) => t + x.cash, 0);
     const by = new Map<string, number>();
     rows.forEach((r) => by.set(r.sector, (by.get(r.sector) ?? 0) + r.value));
     if (cash > 0) by.set("Cash", (by.get("Cash") ?? 0) + cash);
     const total = [...by.values()].reduce((t, v) => t + v, 0) || 1;
     return [...by].map(([sector, value]) => ({ sector, value, weight: value / total })).sort((x, y) => y.value - x.value);
-  }, [data, broker]);
+  }, [data, broker, inView]);
   const max = a[0]?.weight ?? 1;
   const top2 = a.slice(0, 2);
   const conc = top2.reduce((s, x) => s + x.weight, 0);

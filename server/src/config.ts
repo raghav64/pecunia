@@ -30,8 +30,19 @@ export type Instrument = { name: string; sector: string; theme: string };
 export const instruments = (): Record<string, Instrument> =>
   readJson<Record<string, Instrument>>(join(ROOT, "config", "instruments.json")) ?? {};
 
-export type Settings = { theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number };
-const DEFAULT_SETTINGS: Settings = { theme: "system", watchlist: ["AAPL", "MSFT", "COST", "WMT"], refreshSeconds: 30 };
+export type AccountGroup = { name: string; brokers: string[] };
+export type Settings = {
+  theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number;
+  /** combined views on the Portfolio page, e.g. a "Trading" view of Webull + Robinhood */
+  accountGroups: AccountGroup[];
+  /** order of the broker tabs; brokers not listed follow alphabetically */
+  brokerOrder: string[];
+};
+const DEFAULT_SETTINGS: Settings = {
+  theme: "system", watchlist: ["AAPL", "MSFT", "COST", "WMT"], refreshSeconds: 30,
+  accountGroups: [{ name: "Trading", brokers: ["Webull", "Robinhood"] }],
+  brokerOrder: ["Webull", "Robinhood", "Fidelity"],
+};
 const SETTINGS = join(DATA, "settings.json");
 export function getSettings(): Settings {
   return { ...DEFAULT_SETTINGS, ...(readJson<Partial<Settings>>(SETTINGS) ?? {}) };

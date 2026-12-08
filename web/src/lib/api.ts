@@ -25,7 +25,7 @@ export const brokerOf = (account: string) => account.split(" ··")[0];
 export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string; connectionId?: string; broker?: string };
 export type Positions = { positions: Position[]; cash: number; asOf: string; accounts?: AccountTotal[]; allocation: { sector: string; value: number; weight: number }[] };
 export type HistoryPoint = { d: string; value: number; invested: number; spy: number; qqq: number };
-export type Settings = { theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number };
+export type Settings = { theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number; accountGroups?: { name: string; brokers: string[] }[]; brokerOrder?: string[] };
 
 /** Built for GitHub Pages: reads JSON snapshots from <base>/api/ instead of a live server. */
 export const STATIC = import.meta.env.VITE_STATIC === "1";
