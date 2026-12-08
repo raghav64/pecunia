@@ -36,7 +36,7 @@ export function shadowSeries(tickers: string[]) {
 /** Trade log, reconciliation and method facts for the Data page. */
 export function tradeData() {
   const a = readJson<any>(join(DATA, "analysis.json"));
-  if (!a) throw Object.assign(new Error("Analysis not built yet: run ./run.sh or press Refresh"), { status: 404 });
+  if (!a) throw Object.assign(new Error("Analysis not built yet: run ./run.sh or press Refresh"), { status: 404, expose: true });
   const snap = readJson<any>(join(DATA, "positions_snapshot.json"));
   const st = a.stats;
   return {

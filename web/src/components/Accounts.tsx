@@ -11,6 +11,9 @@ type Status = {
   connections: { id: string; broker: string; disabled: boolean; accounts: { id: string; name: string; mask: string; positions: number | null; error?: string }[] }[];
 };
 
+// shown if the status call fails, so connecting is never blocked by a status hiccup
+const FALLBACK_BROKERS = [{ slug: "ROBINHOOD", name: "Robinhood", note: "Read-only" }, { slug: "FIDELITY", name: "Fidelity", note: "Read-only" }, { slug: "SCHWAB", name: "Charles Schwab", note: "Read-only" }];
+
 const ago = (iso: string) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60_000);
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)} days ago`;
@@ -74,33 +77,32 @@ export default function Accounts() {
             <Landmark size={15} className="text-orange" />
             <span><b className="block text-[13px] font-semibold">Webull</b><span className="block text-[11px] text-tx-2">{webull ? money(webull.value) : "…"} · Webull API</span></span>
           </span>
-          {st?.connections.flatMap((c) => c.accounts.map((a) => {
-            const name = `${c.broker}${a.mask ? ` ··${a.mask}` : ""}`;
-            const t = Object.values(totals).find((x) => x.name.endsWith(a.mask ? `··${a.mask}` : c.broker));
+          {(pos?.accounts ?? []).filter((t) => t.source === "snaptrade").map((t) => {
+            const disabled = st?.connections.find((c) => c.id === t.connectionId)?.disabled;
             return (
-              <span key={a.id} className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2 ${a.error || c.disabled ? "border-neg/60" : "border-line"}`}>
+              <span key={t.name} className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2 ${t.error || disabled ? "border-neg/60" : "border-line"}`}>
                 <Landmark size={15} className="text-orange" />
                 <span>
-                  <b className="block text-[13px] font-semibold">{name}</b>
+                  <b className="block text-[13px] font-semibold">{t.name}</b>
                   <span className="block text-[11px] text-tx-2">
-                    {c.disabled ? <span className="text-neg">Login expired: reconnect</span> : a.error ? <span className="text-neg" title={a.error}>Last sync failed</span>
-                      : t ? `${money(t.value)} · ${t.count} position${t.count === 1 ? "" : "s"}` : "not synced yet"}
+                    {disabled ? <span className="text-neg">Login expired: reconnect</span> : t.error ? <span className="text-neg">Last sync failed</span>
+                      : `${money(t.value)} · ${t.count} position${t.count === 1 ? "" : "s"}`}
                   </span>
                 </span>
-                <button onClick={() => remove(c.id, c.broker)} aria-label={`Disconnect ${c.broker}`} title="Disconnect" className="ml-1 text-tx-2 opacity-0 transition-opacity hover:text-neg focus-visible:opacity-100 group-hover:opacity-100"><Trash2 size={14} /></button>
+                {t.connectionId && <button onClick={() => remove(t.connectionId!, t.broker ?? t.name)} aria-label={`Disconnect ${t.name}`} title="Disconnect" className="ml-1 text-tx-2 opacity-0 transition-opacity hover:text-neg focus-visible:opacity-100 group-hover:opacity-100"><Trash2 size={14} /></button>}
               </span>
             );
-          }))}
+          })}
         </div>
         <div className="flex items-center gap-2">
           {st?.syncedAt && <span className="text-xs text-tx-2">Synced {ago(st.syncedAt)}</span>}
-          {(st?.connections.length ?? 0) > 0 && (
+          {((st?.connections.length ?? 0) > 0 || (pos?.accounts?.length ?? 0) > 1) && (
             <button onClick={() => sync()} disabled={!!busy} className="press flex items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-1.5 text-[13px] font-medium hover:border-orange disabled:opacity-50">
               <RefreshCw size={13} className={busy ? "animate-spin" : ""} /> Sync
             </button>
           )}
           <div ref={ref} className="relative">
-            <button onClick={() => setMenu((m) => !m)} disabled={!!busy || !st?.configured} aria-expanded={menu} aria-haspopup="menu"
+            <button onClick={() => setMenu((m) => !m)} disabled={!!busy || st?.configured === false} aria-expanded={menu} aria-haspopup="menu"
               className="press flex items-center gap-1.5 rounded-full bg-sel px-4 py-1.5 text-[13px] font-medium text-sel-tx disabled:opacity-50">
               <Plus size={14} /> Connect an account <ChevronDown size={14} className={`chev ${menu ? "rotate-180" : ""}`} />
             </button>
@@ -109,7 +111,7 @@ export default function Accounts() {
               <div className="flex items-center justify-between rounded-xl px-3 py-2 text-[13px] text-tx-2">
                 <span><b className="font-semibold text-tx">Webull</b><span className="block text-[11px]">Connected through the Webull API</span></span><span className="text-xs text-pos">✓</span>
               </div>
-              {st?.brokers.map((b) => (
+              {(st?.brokers ?? FALLBACK_BROKERS).map((b) => (
                 <button key={b.slug} role="menuitem" onClick={() => connect(b.slug)} className="block w-full rounded-xl px-3 py-2 text-left hover:bg-raised/60">
                   <b className="block text-[13px] font-semibold">{b.name}</b><span className="block text-[11px] text-tx-2">{b.note}</span>
                 </button>
@@ -120,9 +122,9 @@ export default function Accounts() {
         </div>
       </div>
       {status.data && !status.data.configured && <p className="mt-2 text-xs text-tx-2">To connect Robinhood, Fidelity and others, add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY (free at snaptrade.com/personal) to .env and restart the server.</p>}
-      {status.error && <p className="mt-2 text-xs text-neg">{(status.error as Error).message}</p>}
+      {status.error && <p className="mt-2 text-xs text-tx-2">Couldn't load your brokerage accounts just now; they'll appear on the next sync.</p>}
       {(busy || msg) && <p className={`mt-2 text-xs ${busy ? "text-tx-2" : msg?.ok ? "text-pos" : "text-neg"}`}>{busy ?? msg?.text}</p>}
-      {(st?.connections.length ?? 0) > 0 && <p className="mt-2 text-[11px] text-tx-2">The total includes every account. Gains, yearly return and the S&amp;P comparison cover the Webull account, the one with full trade history.</p>}
+      {(pos?.accounts?.length ?? 0) > 1 && <p className="mt-2 text-[11px] text-tx-2">The total includes every account. Gains, yearly return and the S&amp;P comparison cover the Webull account, the one with full trade history.</p>}
     </section>
   );
 }

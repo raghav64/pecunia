@@ -22,8 +22,16 @@ import { configured, exchange, linkToken, plaidEnv, publicItems, removeItem, syn
 
 export const app = new Hono();
 if (!IS_PROD) app.use("/api/*", logger());
-const fail = (c: Context, e: any) =>
-  c.json({ error: { code: e?.code ?? "ERROR", message: String(e?.message ?? e) } }, (e?.status ?? 500) as any);
+/**
+ * Errors never leak server or third-party detail to the page: messages written for people (expose: true) pass
+ * through; everything else becomes a plain sentence, with the detail in the server log.
+ */
+const fail = (c: Context, e: any, fallback = "Something went wrong on the server. The details are in the server log.") => {
+  const raw = Number(e?.status);
+  const status = raw >= 400 && raw < 600 && raw !== 410 ? raw : 502;
+  console.error(`[api] ${c.req.method} ${c.req.path}: ${e?.detail ?? (e?.responseBody ? JSON.stringify(e.responseBody) : e?.message ?? e)}`);
+  return c.json({ error: { code: e?.expose ? (e.code ?? "ERROR") : "SERVER_ERROR", message: e?.expose ? String(e.message) : fallback } }, status as any);
+};
 
 // Only same-origin requests may change state: browsers can't add this header cross-site without a CORS preflight.
 const requireAppHeader = async (c: Context, next: () => Promise<void>) => {
@@ -138,7 +146,7 @@ app.post("/api/ask", requireAppHeader, async (c) => {
 
 // Other brokerage accounts through SnapTrade Personal (read-only). Writes need the app header.
 app.get("/api/brokers/status", async (c) => {
-  try { return c.json(await brokersStatus()); } catch (e) { return fail(c, e); }
+  try { return c.json(await brokersStatus()); } catch (e) { return fail(c, e, "Couldn't reach SnapTrade right now. Try again in a minute."); }
 });
 app.post("/api/brokers/connect", requireAppHeader, async (c) => {
   const body = await c.req.json().catch(() => ({}));
@@ -146,13 +154,13 @@ app.post("/api/brokers/connect", requireAppHeader, async (c) => {
   // come back to this app's /portfolio (only a local origin is accepted as the return address)
   const origin = c.req.header("Origin") ?? "";
   const back = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin) ? `${origin}/portfolio?connected=1` : "http://127.0.0.1:5173/portfolio?connected=1";
-  try { return c.json({ url: await connectLink(body.broker, back, !!body.dark) }); } catch (e) { return fail(c, e); }
+  try { return c.json({ url: await connectLink(body.broker, back, !!body.dark) }); } catch (e) { return fail(c, e, "Couldn't open the broker's sign-in. Try again in a minute."); }
 });
 app.post("/api/brokers/sync", requireAppHeader, async (c) => {
-  try { const s = await syncBrokers(); return c.json({ ok: true, accounts: s.accounts.length, errors: s.accounts.filter((a) => a.error).length }); } catch (e) { return fail(c, e); }
+  try { const s = await syncBrokers(); return c.json({ ok: true, accounts: s.accounts.length, errors: s.accounts.filter((a) => a.error).length }); } catch (e) { return fail(c, e, "Couldn't sync your brokerage accounts. Try again in a minute."); }
 });
 app.delete("/api/brokers/connections/:id", requireAppHeader, async (c) => {
-  try { await disconnectBroker(c.req.param("id")!); return c.json({ ok: true }); } catch (e) { return fail(c, e); }
+  try { await disconnectBroker(c.req.param("id")!); return c.json({ ok: true }); } catch (e) { return fail(c, e, "Couldn't disconnect that account. Try again in a minute."); }
 });
 
 app.get("/api/settings", (c) => c.json(getSettings()));

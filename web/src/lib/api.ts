@@ -17,7 +17,7 @@ export type Position = {
   symbol: string; name: string; sector: string; qty: number; avgCost: number; price: number; prevClose: number;
   value: number; dayChange: number; dayPct: number; weight: number; gain: number; gainPct: number; live: boolean; account: string;
 };
-export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string };
+export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string; connectionId?: string; broker?: string };
 export type Positions = { positions: Position[]; cash: number; asOf: string; accounts?: AccountTotal[]; allocation: { sector: string; value: number; weight: number }[] };
 export type HistoryPoint = { d: string; value: number; invested: number; spy: number; qqq: number };
 export type Settings = { theme: "light" | "dark" | "system"; watchlist: string[]; refreshSeconds: number };

@@ -12,7 +12,7 @@ const pick = (s: Shadow | null) =>
 
 export function benchmarks() {
   const a = readJson<Analysis>(join(DATA, "analysis.json"));
-  if (!a) throw Object.assign(new Error("Analysis not built yet: run ./run.sh or press Refresh"), { status: 404 });
+  if (!a) throw Object.assign(new Error("Analysis not built yet: run ./run.sh or press Refresh"), { status: 404, expose: true });
   const st = a.stats;
   const snap = readJson<any>(join(DATA, "positions_snapshot.json"));
 

@@ -34,7 +34,7 @@ const makeClient = () =>
   new Snaptrade({ auth: SnaptradeAuth.personalApiKey({ clientId: process.env.SNAPTRADE_CLIENT_ID!, consumerKey: process.env.SNAPTRADE_CONSUMER_KEY! }) });
 let client: ReturnType<typeof makeClient> | null = null;
 const st = () => {
-  if (!brokersConfigured()) throw Object.assign(new Error("Add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY to .env and restart the server"), { status: 503 });
+  if (!brokersConfigured()) throw Object.assign(new Error("Add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY to .env and restart the server"), { status: 503, expose: true });
   client ??= makeClient();
   return client;
 };
@@ -108,7 +108,8 @@ export async function syncBrokers(): Promise<BrokersSnapshot> {
       out.push({ ...base, cash, positions, asOf: pos.data.data_freshness?.as_of ?? null });
     } catch (e: any) {
       const prev = brokersSnapshot()?.accounts.find((x) => x.id === a.id); // keep the last good data, flag the error
-      out.push({ ...base, cash: prev?.cash ?? 0, positions: prev?.positions ?? [], asOf: prev?.asOf ?? null, error: String(e?.responseBody?.detail ?? e?.message ?? e).slice(0, 200) });
+      out.push({ ...base, cash: prev?.cash ?? 0, positions: prev?.positions ?? [], asOf: prev?.asOf ?? null, error: "Couldn't read this account from the broker. Try Sync again; if it keeps failing, reconnect it." });
+      console.error(`[brokers] ${a.institution_name} ··${mask(a.number)}: ${e?.responseBody ? JSON.stringify(e.responseBody) : e?.message ?? e}`);
     }
   }
   const snap = { syncedAt: new Date().toISOString(), accounts: out };

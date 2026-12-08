@@ -29,11 +29,11 @@ export type Position = {
   value: number; dayChange: number; dayPct: number; weight: number;
   gain: number; gainPct: number; live: boolean; account: string;
 };
-export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string };
+export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string; connectionId?: string; broker?: string };
 
 export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; updated: string | null; quotes: Record<string, Quote | null>; accounts: AccountTotal[] }> {
   const snap = snapshot();
-  if (!snap) throw Object.assign(new Error("No positions yet: run ./run.sh or press Refresh"), { status: 503 });
+  if (!snap) throw Object.assign(new Error("No positions yet: run ./run.sh or press Refresh"), { status: 503, expose: true });
   const info = instruments();
   const others = (brokersSnapshot()?.accounts ?? []).filter((a) => !/webull/i.test(a.institution)); // Webull comes from its own API
   const syms = [...new Set([...Object.keys(snap.positions), ...others.flatMap((a) => a.positions.map((p) => p.quoteSymbol))])];
@@ -60,7 +60,7 @@ export async function positions(): Promise<{ positions: Position[]; cash: number
     const label = `${a.institution}${a.mask ? ` ··${a.mask}` : ""}`;
     const r = a.positions.map((p) => row(label, p.symbol, p.quoteSymbol, p.units, p.avgCost ?? 0, p.price ?? 0, p.description));
     rows.push(...r);
-    accounts.push({ name: label, source: "snaptrade", value: 0, cash: a.cash, count: r.length, error: a.error });
+    accounts.push({ name: label, source: "snaptrade", value: 0, cash: a.cash, count: r.length, error: a.error, connectionId: a.connectionId, broker: a.institution });
   }
   for (const acc of accounts) acc.value = rows.filter((r) => r.account === acc.name).reduce((s, r) => s + r.value, 0) + acc.cash;
   const cash = accounts.reduce((s, a) => s + a.cash, 0);

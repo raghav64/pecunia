@@ -68,7 +68,12 @@ export default function RefreshPanel({ open, onClose }: { open: boolean; onClose
         <>
           <p className="text-xs text-tx-2">{job.status === "error" ? "The previous data is kept. If Webull login failed, try Prices only." : `Step ${job.step || 1} of ${job.steps || "?"}: ${job.label}`}</p>
           <div className="my-2.5 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full bg-orange transition-all" style={{ width: `${pct}%` }} /></div>
-          <pre ref={logRef} className="num max-h-36 overflow-auto rounded-lg bg-page p-2 text-[10.5px] leading-snug text-tx-2">{job.log.join("\n")}</pre>
+          {job.status === "error" ? (
+            <details className="text-xs text-tx-2"><summary className="cursor-pointer">Technical log</summary>
+              <pre ref={logRef} className="num mt-1 max-h-36 overflow-auto rounded-lg bg-page p-2 text-[10.5px] leading-snug">{job.log.join("\n")}</pre></details>
+          ) : (
+            <pre ref={logRef} className="num max-h-36 overflow-auto rounded-lg bg-page p-2 text-[10.5px] leading-snug text-tx-2">{job.log.filter((l) => !/Traceback|Error|Exception|^\s+File /.test(l)).join("\n")}</pre>
+          )}
           {job.status === "error" && <button onClick={() => { setJob(null); start("prices"); }} className="mt-2 text-xs font-medium text-orange">Retry with prices only →</button>}
         </>
       )}

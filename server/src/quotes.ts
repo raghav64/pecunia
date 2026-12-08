@@ -22,7 +22,7 @@ async function fetchQuote(symbol: string): Promise<Quote> {
   const ySym = symbol.replace(".", "-");
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?range=1d&interval=5m&includePrePost=false`;
   const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (pecunia)" }, signal: AbortSignal.timeout(8000) });
-  if (res.status === 404) throw Object.assign(new Error(`${symbol}: ticker not found`), { status: 404 });
+  if (res.status === 404) throw Object.assign(new Error(`${symbol}: ticker not found`), { status: 404, expose: true });
   if (!res.ok) throw Object.assign(new Error(`${symbol}: upstream HTTP ${res.status}`), { status: 502 });
   const j = (await res.json()) as any;
   const r = j?.chart?.result?.[0];

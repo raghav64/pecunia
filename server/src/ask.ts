@@ -228,16 +228,17 @@ async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) 
 
 /** Friendly message for provider errors (keys, quotas). */
 export function askErrorMessage(e: unknown): string {
+  console.error("[ask]", (e as any)?.message ?? e);
   if (e instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected: check ANTHROPIC_API_KEY in .env";
   if (e instanceof Anthropic.RateLimitError) return "Rate limited by the Anthropic API: try again in a moment";
-  if (e instanceof Anthropic.APIError) return `Anthropic API error ${e.status}: ${e.message}`;
+  if (e instanceof Anthropic.APIError) return "Claude couldn't answer right now. Try again in a minute.";
   if (e instanceof ApiError) {
     if (e.status === 429) return "Gemini free-tier limit reached (per minute or per day; daily limits reset at midnight Pacific). Try again later.";
     if (e.status === 400 && /API key/i.test(e.message)) return "The Gemini API key was rejected: check GEMINI_API_KEY in .env";
     if (e.status === 403) return "The Gemini API key isn't allowed to use this model: check GEMINI_API_KEY / GEMINI_MODEL in .env";
     if (e.status === 404) return `None of the Gemini models (${geminiModels().join(", ")}) were found for this key: set GEMINI_MODEL in .env`;
     if (e.status === 503) return "Google's Gemini models are busy right now (high demand on the free tier). Try again in a minute.";
-    return `Gemini API error ${e.status}: ${e.message.slice(0, 300)}`;
+    return "Gemini couldn't answer right now. Try again in a minute.";
   }
-  return `Couldn't answer: ${(e as Error)?.message ?? e}`;
+  return "Couldn't answer that one. Try again, or ask it a different way.";
 }

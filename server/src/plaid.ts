@@ -24,7 +24,7 @@ async function plaid<T = any>(env: Env, path: string, body: object): Promise<T> 
     signal: AbortSignal.timeout(30_000),
   });
   const j: any = await res.json();
-  if (!res.ok) throw Object.assign(new Error(j.display_message || j.error_message || `Plaid ${res.status}`), { code: j.error_code, status: 502 });
+  if (!res.ok) throw Object.assign(new Error(j.display_message || "Plaid couldn't complete that request. Try again in a minute."), { code: j.error_code, status: 502, expose: true, detail: j.error_message });
   return j;
 }
 
@@ -44,7 +44,7 @@ export async function linkToken(itemId?: string) {
   const env = plaidEnv();
   const base = { user: { client_user_id: "pecunia-local-user" }, client_name: "Pecunia", country_codes: ["US"], language: "en" };
   const item = itemId ? loadItems().find((i) => i.item_id === itemId) : undefined;
-  if (itemId && !item) throw Object.assign(new Error("unknown card"), { status: 404 });
+  if (itemId && !item) throw Object.assign(new Error("That card isn't connected."), { status: 404, expose: true });
   const body = item ? { ...base, access_token: item.access_token } : { ...base, products: ["transactions"], transactions: { days_requested: 730 } };
   const r = await plaid<{ link_token: string; expiration: string }>(item?.env ?? env, "/link/token/create", body);
   return { linkToken: r.link_token, expiration: r.expiration, env: item?.env ?? env };
@@ -64,7 +64,7 @@ export async function exchange(publicToken: string, institution?: { name?: strin
 export async function removeItem(itemId: string) {
   const items = loadItems();
   const it = items.find((i) => i.item_id === itemId);
-  if (!it) throw Object.assign(new Error("unknown card"), { status: 404 });
+  if (!it) throw Object.assign(new Error("That card isn't connected."), { status: 404, expose: true });
   await plaid(it.env, "/item/remove", { access_token: it.access_token }).catch((e) => { if (e.code !== "ITEM_NOT_FOUND") throw e; });
   saveItems(items.filter((i) => i.item_id !== itemId));
 }
