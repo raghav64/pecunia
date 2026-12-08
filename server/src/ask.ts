@@ -6,7 +6,9 @@
  * the browser as NDJSON. Only lookup results that answer the question are sent to the provider.
  *
  * Providers (ASK_PROVIDER, default: gemini when GEMINI_API_KEY is set, else anthropic):
- *  - gemini:    Google Gemini API (GEMINI_MODEL, default gemini-flash-latest). On the free tier Google may
+ *  - gemini:    Google Gemini API. GEMINI_MODEL is a comma-separated fallback list (default
+ *               gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash): when Google answers a model as busy (503),
+ *               over quota (429) or missing (404) before any output, the next one is tried. On the free tier Google may
  *               use prompts to improve its products and human reviewers may read them, so this provider
  *               gets fewer tools: no card balances/limits (list_cards) and no investing figures (cash_flow).
  *  - anthropic: Claude Opus 5.5 (ANTHROPIC_API_KEY), medium effort, server-side refusal fallback.
@@ -31,7 +33,9 @@ export const provider = (): Provider =>
   process.env.ASK_PROVIDER === "anthropic" || process.env.ASK_PROVIDER === "gemini"
     ? process.env.ASK_PROVIDER
     : process.env.GEMINI_API_KEY ? "gemini" : "anthropic";
-export const askModel = () => (provider() === "gemini" ? process.env.GEMINI_MODEL || "gemini-flash-latest" : CLAUDE_MODEL);
+const GEMINI_DEFAULT = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash";
+export const geminiModels = () => (process.env.GEMINI_MODEL || GEMINI_DEFAULT).split(",").map((m) => m.trim()).filter(Boolean);
+export const askModel = () => (provider() === "gemini" ? geminiModels()[0] : CLAUDE_MODEL);
 export const askConfigured = () =>
   provider() === "gemini" ? !!process.env.GEMINI_API_KEY : !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 
@@ -87,6 +91,7 @@ async function runTool(client: Client, offered: Set<string>, id: string, name: s
 const system = () => `You are the assistant inside Pecunia, the user's personal finance app. You answer questions about their own credit card spending and investing using the tools, which read their real data on this machine.
 
 - Use the tools for every number; never guess or estimate figures. Call several tools at once when they're independent.
+- Quote totals exactly as the tools return them. Avoid doing your own arithmetic; if you must add or subtract, list the figures you combined so the reader can check, and make sure the result is right.
 - Before comparing periods, check data_status: some cards only have ~90 days of history, so older months undercount. Say so when it affects the answer.
 - Months are YYYY-MM. Today is ${new Date().toISOString().slice(0, 10)}; the current month may be partial.
 - Spending totals exclude card payments, transfers and income; refunds are negative.
@@ -163,7 +168,8 @@ async function askClaude(question: string, history: Turn[], emit: (e: AskEvent) 
 // ---- Gemini (Google GenAI SDK) ----
 async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal) {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const model = askModel();
+  const models = geminiModels();
+  let mi = 0; // index of the model in use; moves down the list when Google reports one busy, over quota or missing
   const { client: mcpClient, tools: all } = await connect();
   const offered = all.filter((t) => !EXCLUDED.gemini.has(t.name));
   const offeredNames = new Set(offered.map((t) => t.name));
@@ -172,31 +178,40 @@ async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) 
     ...history.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.text }] })),
     { role: "user", parts: [{ text: question }] },
   ];
-  const usage = { input: 0, output: 0, rounds: 0, model };
+  const usage = { input: 0, output: 0, rounds: 0, model: models[0] };
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
-    const stream = await ai.models.generateContentStream({
-      model, contents,
-      config: { systemInstruction: system(), tools: [{ functionDeclarations }], abortSignal: signal },
-    });
     const parts: Part[] = []; // the model's turn, kept as-is (thought signatures must be sent back unchanged)
     let finish: string | undefined, meta: any;
-    for await (const chunk of stream) {
-      const cand = chunk.candidates?.[0];
-      for (const p of cand?.content?.parts ?? []) {
-        parts.push(p);
-        if (p.text && !p.thought) emit({ type: "text", text: p.text });
+    try {
+      const stream = await ai.models.generateContentStream({
+        model: models[mi], contents,
+        config: { systemInstruction: system(), tools: [{ functionDeclarations }], abortSignal: signal },
+      });
+      for await (const chunk of stream) {
+        const cand = chunk.candidates?.[0];
+        for (const p of cand?.content?.parts ?? []) {
+          parts.push(p);
+          if (p.text && !p.thought) emit({ type: "text", text: p.text });
+        }
+        finish = cand?.finishReason ?? finish;
+        meta = chunk.usageMetadata ?? meta;
       }
-      finish = cand?.finishReason ?? finish;
-      meta = chunk.usageMetadata ?? meta;
+    } catch (e) {
+      // busy / over quota / missing before any output: retry this round on the next model in the list
+      if (e instanceof ApiError && [404, 429, 503].includes(e.status) && parts.length === 0 && mi < models.length - 1 && !signal.aborted) {
+        mi++; round--; continue;
+      }
+      throw e;
     }
+    usage.model = models[mi];
     usage.input += meta?.promptTokenCount ?? 0;
     usage.output += (meta?.candidatesTokenCount ?? 0) + (meta?.thoughtsTokenCount ?? 0);
     usage.rounds = round + 1;
 
     const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall!);
     if (calls.length === 0) {
-      if (!parts.some((p) => p.text && !p.thought)) { emit({ type: "error", message: `No answer from ${model}${finish ? ` (${finish})` : ""}.` }); return; }
+      if (!parts.some((p) => p.text && !p.thought)) { emit({ type: "error", message: `No answer from ${models[mi]}${finish ? ` (${finish})` : ""}.` }); return; }
       emit({ type: "done", usage });
       return;
     }
@@ -220,7 +235,8 @@ export function askErrorMessage(e: unknown): string {
     if (e.status === 429) return "Gemini free-tier limit reached (per minute or per day; daily limits reset at midnight Pacific). Try again later.";
     if (e.status === 400 && /API key/i.test(e.message)) return "The Gemini API key was rejected: check GEMINI_API_KEY in .env";
     if (e.status === 403) return "The Gemini API key isn't allowed to use this model: check GEMINI_API_KEY / GEMINI_MODEL in .env";
-    if (e.status === 404) return `Gemini model "${askModel()}" wasn't found: set GEMINI_MODEL in .env`;
+    if (e.status === 404) return `None of the Gemini models (${geminiModels().join(", ")}) were found for this key: set GEMINI_MODEL in .env`;
+    if (e.status === 503) return "Google's Gemini models are busy right now (high demand on the free tier). Try again in a minute.";
     return `Gemini API error ${e.status}: ${e.message.slice(0, 300)}`;
   }
   return `Couldn't answer: ${(e as Error)?.message ?? e}`;

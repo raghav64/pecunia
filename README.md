@@ -130,7 +130,7 @@ Whatever a tool returns becomes part of your conversation with the model; the ra
 
 | Setting | Model | Cost | Tools offered |
 |---|---|---|---|
-| `GEMINI_API_KEY` (takes priority; `GEMINI_MODEL` defaults to `gemini-flash-latest`) | Google Gemini | Free tier (daily request limits). Google may use free-tier prompts to improve its products, and human reviewers may read them. | Spending lookups only: no card balances or limits, no investing figures |
+| `GEMINI_API_KEY` (takes priority; `GEMINI_MODEL` is a fallback list, default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash`, tried in order when Google reports one busy) | Google Gemini | Free tier (daily request limits). Google may use free-tier prompts to improve its products, and human reviewers may read them. | Spending lookups only: no card balances or limits, no investing figures |
 | `ANTHROPIC_API_KEY` | Claude Opus 5.5 | A few cents per question (shown under each answer) | Every read-only tool |
 
 Set `ASK_PROVIDER=anthropic` or `ASK_PROVIDER=gemini` to force one. The write tool `add_category_rule` is never offered in the app.

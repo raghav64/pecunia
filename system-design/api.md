@@ -116,7 +116,7 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 | Method & path | Purpose |
 |---|---|
 | `GET /api/ask/status` | `{configured, provider, model, tools[]}`: the active provider (`gemini` when `GEMINI_API_KEY` is set, else `anthropic`; override with `ASK_PROVIDER`), and the MCP tools it gets. Gemini gets no `list_cards` or `cash_flow`; neither gets `add_category_rule` |
-| `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Gemini (`GEMINI_MODEL`, default `gemini-flash-latest`) or Claude Opus 5.5 (medium effort, server-side refusal fallback); up to 8 tool rounds. Needs `X-Pecunia: 1`; `503` without a key; quota and key errors come back as friendly `error` events |
+| `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Gemini (`GEMINI_MODEL`, a comma-separated fallback list, default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash`; busy/over-quota/missing models fall through to the next) or Claude Opus 5.5 (medium effort, server-side refusal fallback); up to 8 tool rounds. Needs `X-Pecunia: 1`; `503` without a key; quota and key errors come back as friendly `error` events |
 
 **Background card sync** (`server/src/autopull.ts`): `fetch_transactions.py` + `spending_analysis.py` at startup when `data/spending.json` is over 6 hours old, then every 6 hours; skipped while a refresh job runs; off with `PECUNIA_AUTO_CARDS=0`.
 

@@ -55,6 +55,13 @@ function Header() {
           <span className="text-tx-3">·</span>
           <span className={`num ${tone(allTime)}`}>{signedMoney(allTime)} <span className="text-tx-2">all-time</span></span>
         </div>
+        {s.benchmark && s.benchmark.netInvested > 0 && (
+          <div className="mt-1.5 text-[13px] text-tx-2">
+            <span className={`num font-medium ${tone(allTime)}`}>{pct(allTime / s.benchmark.netInvested, 1)}</span> total gain on{" "}
+            <span className="num">{money(s.benchmark.netInvested)}</span> put in
+            <span className="text-tx-3"> · </span>yearly return <span className="num">{plainPct(s.benchmark.irr, 1)}</span>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2 text-xs text-tx-2">
         {STATIC ? (
