@@ -17,6 +17,7 @@ import { benchmarks } from "./benchmarks.js";
 import { shadowList, shadowSeries, tradeData } from "./analysis.js";
 import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Turn } from "./ask.js";
 import { stream as honoStream } from "hono/streaming";
+import { brokersStatus, connectLink, disconnect as disconnectBroker, syncBrokers } from "./brokers.js";
 import { configured, exchange, linkToken, plaidEnv, publicItems, removeItem, syncSpending } from "./plaid.js";
 
 export const app = new Hono();
@@ -39,7 +40,7 @@ app.get("/api/portfolio/summary", async (c) => {
 app.get("/api/positions", async (c) => {
   try {
     const p = await positions();
-    return c.json({ positions: p.positions, cash: p.cash, asOf: p.asOf, allocation: allocation(p.positions, p.cash) });
+    return c.json({ positions: p.positions, cash: p.cash, asOf: p.asOf, accounts: p.accounts, allocation: allocation(p.positions, p.cash) });
   } catch (e) { return fail(c, e); }
 });
 
@@ -133,6 +134,25 @@ app.post("/api/ask", requireAppHeader, async (c) => {
       if (!ctrl.signal.aborted) emit({ type: "error", message });
     }
   });
+});
+
+// Other brokerage accounts through SnapTrade Personal (read-only). Writes need the app header.
+app.get("/api/brokers/status", async (c) => {
+  try { return c.json(await brokersStatus()); } catch (e) { return fail(c, e); }
+});
+app.post("/api/brokers/connect", requireAppHeader, async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body.broker !== "string" || !/^[A-Z0-9-]{2,40}$/.test(body.broker)) return c.json({ error: { code: "BAD_REQUEST", message: "broker required" } }, 400);
+  // come back to this app's /portfolio (only a local origin is accepted as the return address)
+  const origin = c.req.header("Origin") ?? "";
+  const back = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin) ? `${origin}/portfolio?connected=1` : "http://127.0.0.1:5173/portfolio?connected=1";
+  try { return c.json({ url: await connectLink(body.broker, back, !!body.dark) }); } catch (e) { return fail(c, e); }
+});
+app.post("/api/brokers/sync", requireAppHeader, async (c) => {
+  try { const s = await syncBrokers(); return c.json({ ok: true, accounts: s.accounts.length, errors: s.accounts.filter((a) => a.error).length }); } catch (e) { return fail(c, e); }
+});
+app.delete("/api/brokers/connections/:id", requireAppHeader, async (c) => {
+  try { await disconnectBroker(c.req.param("id")!); return c.json({ ok: true }); } catch (e) { return fail(c, e); }
 });
 
 app.get("/api/settings", (c) => c.json(getSettings()));

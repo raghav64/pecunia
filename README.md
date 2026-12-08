@@ -31,7 +31,7 @@ Pecunia uses three measures that do work:
 | Page | What it does |
 |---|---|
 | **Home** | What Pecunia is, today's numbers in one sentence, you vs the same dollars in the S&P 500, then "Your portfolio at a glance" and "Your spending at a glance" with links into every page |
-| **Portfolio** | Live value, markets and watchlist, positions marked to live prices, sector allocation |
+| **Portfolio** | Live value across every connected brokerage (Webull, plus Robinhood, Fidelity, Schwab and others through SnapTrade, read-only), markets and watchlist, positions marked to live prices with their account, sector allocation |
 | **S&P 500 / Nasdaq** | Dollar-for-dollar shadow, who's ahead over time, TWR by period, calendar years, drawdowns |
 | **Compare any ticker** | Same shadow analysis for any symbol (run live via the local server) |
 | **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
@@ -102,6 +102,8 @@ npm run build && npm start  # production: one server on http://127.0.0.1:8787
 uv run python scripts/shadow.py COST NVDA BRK.B    # shadow analysis from the terminal
 ./scripts/build_pages.sh                           # rebuild the public demo in docs/ (React app + JSON snapshots + v1)
 ```
+
+**Other brokers:** add `SNAPTRADE_CLIENT_ID` and `SNAPTRADE_CONSUMER_KEY` from a free SnapTrade Personal account, then use **Connect an account** on the Portfolio page. You sign in on the broker's own page; Pecunia requests read-only access, syncs positions and cash at startup and every 15 minutes in market hours, and counts them in the total. Gains, yearly return and the S&P comparison still cover the Webull account, the one with full trade history.
 
 Your data stays local: `.env`, `data/` (including card transactions), `build/` and the generated report are git-ignored.
 

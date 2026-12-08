@@ -1,7 +1,12 @@
-/** Portfolio views: positions snapshot (from Webull) marked to live quotes, plus history from the analysis engine. */
+/**
+ * Portfolio views: positions marked to live quotes, plus history from the analysis engine.
+ * Positions come from the Webull snapshot (OpenAPI) and from other brokers connected through SnapTrade
+ * (brokers.ts). The analysis (benchmarks, returns) is built from Webull's trade history only.
+ */
 import { join } from "node:path";
 import { DATA, instruments, readJson } from "./config.js";
 import { getQuotes, type Quote } from "./quotes.js";
+import { brokersSnapshot } from "./brokers.js";
 
 type Snapshot = {
   as_of: string;
@@ -22,37 +27,51 @@ export type Position = {
   symbol: string; name: string; sector: string;
   qty: number; avgCost: number; price: number; prevClose: number;
   value: number; dayChange: number; dayPct: number; weight: number;
-  gain: number; gainPct: number; live: boolean;
+  gain: number; gainPct: number; live: boolean; account: string;
 };
+export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string };
 
-export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; updated: string | null; quotes: Record<string, Quote | null> }> {
+export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; updated: string | null; quotes: Record<string, Quote | null>; accounts: AccountTotal[] }> {
   const snap = snapshot();
   if (!snap) throw Object.assign(new Error("No positions yet: run ./run.sh or press Refresh"), { status: 503 });
   const info = instruments();
-  const syms = Object.keys(snap.positions);
+  const others = (brokersSnapshot()?.accounts ?? []).filter((a) => !/webull/i.test(a.institution)); // Webull comes from its own API
+  const syms = [...new Set([...Object.keys(snap.positions), ...others.flatMap((a) => a.positions.map((p) => p.quoteSymbol))])];
   const quotes = await getQuotes(syms);
-  const rows: Position[] = syms.map((s) => {
-    const [qty, avgCost, last] = snap.positions[s];
-    const q = quotes[s];
+  const row = (account: string, s: string, qs: string, qty: number, avgCost: number, last: number, name?: string): Position => {
+    const q = quotes[qs];
     const price = q?.price ?? last;
     const prevClose = q?.prevClose ?? last;
     const value = qty * price;
     const cost = qty * avgCost;
     return {
-      symbol: s, name: info[s]?.name ?? q?.name ?? s, sector: info[s]?.sector ?? "Other / unclassified",
+      symbol: s, name: info[s]?.name ?? q?.name ?? name ?? s, sector: info[s]?.sector ?? "Other / unclassified",
       qty, avgCost, price, prevClose, value,
       dayChange: qty * (price - prevClose), dayPct: prevClose ? price / prevClose - 1 : 0,
-      weight: 0, gain: value - cost, gainPct: cost ? value / cost - 1 : 0, live: !!q,
+      weight: 0, gain: cost ? value - cost : 0, gainPct: cost ? value / cost - 1 : 0, live: !!q, account,
     };
+  };
+  const rows: Position[] = Object.keys(snap.positions).map((s) => {
+    const [qty, avgCost, last] = snap.positions[s];
+    return row("Webull", s, s, qty, avgCost, last);
   });
-  const total = rows.reduce((a, r) => a + r.value, 0) + snap.cash;
+  const accounts: AccountTotal[] = [{ name: "Webull", source: "webull", value: 0, cash: snap.cash, count: rows.length }];
+  for (const a of others) {
+    const label = `${a.institution}${a.mask ? ` ··${a.mask}` : ""}`;
+    const r = a.positions.map((p) => row(label, p.symbol, p.quoteSymbol, p.units, p.avgCost ?? 0, p.price ?? 0, p.description));
+    rows.push(...r);
+    accounts.push({ name: label, source: "snaptrade", value: 0, cash: a.cash, count: r.length, error: a.error });
+  }
+  for (const acc of accounts) acc.value = rows.filter((r) => r.account === acc.name).reduce((s, r) => s + r.value, 0) + acc.cash;
+  const cash = accounts.reduce((s, a) => s + a.cash, 0);
+  const total = rows.reduce((a, r) => a + r.value, 0) + cash;
   rows.forEach((r) => (r.weight = total ? r.value / total : 0));
   rows.sort((a, b) => b.value - a.value);
-  return { positions: rows, cash: snap.cash, asOf: snap.as_of, updated: snap.as_of_time ?? null, quotes };
+  return { positions: rows, cash, asOf: snap.as_of, updated: snap.as_of_time ?? null, quotes, accounts };
 }
 
 export async function summary() {
-  const { positions: rows, cash, asOf, updated, quotes } = await positions();
+  const { positions: rows, cash, asOf, updated, quotes, accounts } = await positions();
   const mv = rows.reduce((a, r) => a + r.value, 0);
   const day = rows.reduce((a, r) => a + r.dayChange, 0);
   const cost = rows.reduce((a, r) => a + r.qty * r.avgCost, 0);
@@ -69,6 +88,8 @@ export async function summary() {
     pricesAsOf: live.length ? Math.max(...live.map((q) => q.time)) : null,
     marketState: live.some((q) => q.marketState === "open") ? "open" : "closed",
     count: rows.length,
+    accounts, // per-account totals; benchmark figures below cover the Webull account only
+    webullValue: accounts[0].value,
     benchmark: a ? {
       // from the last full analysis run (same dollars, same dates)
       asOf: st.end, you: st.actual_value, spy: st.shadow_value, qqq: st.shadow_q_value,

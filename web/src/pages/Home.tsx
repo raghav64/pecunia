@@ -4,6 +4,7 @@ import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAx
 import { STATIC, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 import { useChangeTint, useReveal } from "../components/ui";
+import Accounts from "../components/Accounts";
 
 const RANGES = ["1W", "1M", "3M", "YTD", "1Y", "ALL"] as const;
 const INDEXES = [["SPY", "S&P 500"], ["QQQ", "Nasdaq-100"]] as const;
@@ -16,6 +17,7 @@ export default function Home() {
   return (
     <div className="mx-auto max-w-[1320px] space-y-7 px-12 pb-12 pt-9">
       <Header />
+      <Accounts />
       <ValueChart />
       <Watchlist symbols={symbols} />
       <div className="grid grid-cols-[1fr_372px] items-start gap-5">
@@ -41,7 +43,9 @@ function Header() {
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
   const [whole, cents] = money(s.value, 2).split(".");
-  const allTime = s.benchmark ? s.value - s.benchmark.netInvested : s.unrealizedPnl;
+  // the gain and return compare the Webull account with the money put into it (other brokers have no trade history here yet)
+  const multi = (s.accounts?.length ?? 1) > 1;
+  const allTime = s.benchmark ? (s.webullValue ?? s.value) - s.benchmark.netInvested : s.unrealizedPnl;
   return (
     <header className={`flex items-end justify-between ${reveal}`}>
       <div>
@@ -54,7 +58,7 @@ function Header() {
           <span className={`num rounded-full px-2 py-0.5 text-xs font-medium ${s.dayChange >= 0 ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>{pct(s.dayChangePct, 2)}</span>
           <span className="text-tx-2">today</span>
           <span className="text-tx-3">·</span>
-          <span className={`num ${tone(allTime)}`}>{signedMoney(allTime)} <span className="text-tx-2">all-time</span></span>
+          <span className={`num ${tone(allTime)}`}>{signedMoney(allTime)} <span className="text-tx-2">all-time{multi ? " (Webull)" : ""}</span></span>
         </div>
         {s.benchmark && s.benchmark.netInvested > 0 && (
           <div className="mt-1.5 text-[13px] text-tx-2">
@@ -207,6 +211,7 @@ function TickerCard({ symbol, q, label }: { symbol: string; q?: Quote | null; la
 
 function PositionsTable() {
   const { data, error } = usePositions();
+  const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
@@ -232,11 +237,11 @@ function PositionsTable() {
         <tbody>
           {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={6} className="py-2"><Skeleton className="h-9" /></td></tr>)}
           {shown.map((p) => (
-            <tr key={p.symbol} className="border-b border-line last:border-0">
+            <tr key={`${p.account}:${p.symbol}`} className="border-b border-line last:border-0">
               <td className="py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="num grid size-8 place-items-center rounded-full bg-raised text-[11px] font-medium text-tx-2">{p.symbol.slice(0, 2)}</span>
-                  <div><div className="font-semibold">{p.symbol}</div><div className="text-xs text-tx-2">{p.name}</div></div>
+                  <div><div className="font-semibold">{p.symbol}</div><div className="text-xs text-tx-2">{p.name}{multiAccount && <span className="text-tx-2"> · {p.account}</span>}</div></div>
                 </div>
               </td>
               <td className="num text-right text-tx-2">{p.qty.toFixed(3)}</td>

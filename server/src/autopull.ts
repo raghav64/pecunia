@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { DATA, ROOT, UV } from "./config.js";
 import { currentJob } from "./jobs.js";
 import { configured as plaidConfigured, loadItems, syncSpending } from "./plaid.js";
+import { brokersConfigured, snapshotAge as brokersAge, syncBrokers } from "./brokers.js";
 
 const SNAP = join(DATA, "positions_snapshot.json");
 const EVERY = 15 * 60_000, STALE = 60 * 60_000;
@@ -66,8 +67,19 @@ function startAutoCards() {
   setInterval(() => { if (cardsAge() > CARDS_EVERY) void syncCards("every 6h"); }, 10 * 60_000).unref();
 }
 
+/** Other brokers (SnapTrade): at startup when over 1h old, then every 15 min in market hours, like Webull positions. */
+function startAutoBrokers() {
+  if (process.env.PECUNIA_AUTO_POSITIONS === "0" || DATA !== join(ROOT, "data") || !brokersConfigured()) return;
+  const run = (why: string) => syncBrokers()
+    .then((s) => console.log(`[brokers] ${why}: ${s.accounts.length} account(s)${s.accounts.some((a) => a.error) ? " (some failed)" : ""}`))
+    .catch((e) => console.log(`[brokers] ${why}: FAILED ${String(e?.message ?? e).slice(0, 160)}`));
+  if (brokersAge() > STALE) void run("startup");
+  setInterval(() => { if (marketHours() && brokersAge() > EVERY - 60_000) void run("market hours"); }, 60_000).unref();
+}
+
 export function startAutoPull() {
   startAutoCards();
+  startAutoBrokers();
   const real = DATA === join(ROOT, "data");
   if (process.env.PECUNIA_AUTO_POSITIONS === "0" || !real || !process.env.WEBULL_APP_KEY) {
     console.log("[positions] auto-pull off" + (!real ? " (demo data)" : !process.env.WEBULL_APP_KEY ? " (no Webull keys in .env)" : ""));

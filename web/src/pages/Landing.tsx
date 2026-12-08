@@ -60,7 +60,7 @@ function Intro() {
             <>
               Right now your portfolio is worth <b key={tint.n} className={`num -mx-0.5 rounded px-0.5 font-semibold ${tint.cls}`}>{money(value)}</b>
               {cur && <> and you've spent <b className="num font-semibold">{money(cur.total)}</b> on cards in {monthName(cur.m)} so far</>}.
-              {lead != null && base && <> At the last full refresh ({dayLabel(base.end)}) it was <b className={`font-semibold ${lead >= 0 ? "text-pos" : "text-neg"}`}>{money(Math.abs(lead))} {lead >= 0 ? "ahead of" : "behind"}</b> the same dollars in the S&amp;P 500.</>}
+              {lead != null && base && <> At the last full refresh ({dayLabel(base.end)}) {(s?.accounts?.length ?? 1) > 1 ? "your Webull account" : "it"} was <b className={`font-semibold ${lead >= 0 ? "text-pos" : "text-neg"}`}>{money(Math.abs(lead))} {lead >= 0 ? "ahead of" : "behind"}</b> the same dollars in the S&amp;P 500.</>}
             </>
         </p>
         )}
@@ -224,6 +224,8 @@ function PortfolioGlance() {
   const { data: pos } = usePositions();
   const value = s?.value ?? base?.stats.actualValue ?? 0;
   const invested = base?.stats.netInvested ?? 0;
+  const multi = (s?.accounts?.length ?? 1) > 1;
+  const webull = s?.webullValue ?? value; // money put in is only known for Webull, so the gain compares Webull with it
   const total = pos ? pos.positions.reduce((a, p) => a + p.value, 0) + pos.cash : 0;
   const tint = useChangeTint(s?.value);
   return (
@@ -232,7 +234,7 @@ function PortfolioGlance() {
         {!base ? <Skeleton className="h-48" /> : (
           <>
             <div key={tint.n} className={`num -mx-1.5 w-fit rounded-lg px-1.5 text-[34px] font-medium leading-tight tracking-[-0.02em] ${tint.cls}`}>{money(value)}</div>
-            <div className="mb-3.5 text-[13px] text-tx-2"><span className={`num ${value >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(value - invested)}</span> on {money(invested)} put in{s ? " · live" : ""}</div>
+            <div className="mb-3.5 text-[13px] text-tx-2"><span className={`num ${webull >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(webull - invested)}</span> on {money(invested)} put in{multi ? " (Webull)" : ""}{s ? " · live" : ""}</div>
             <p className="mb-1 text-xs text-tx-2">Compared at the last full refresh, {dayLabel(base.end)}</p>
             <dl className="grid grid-cols-[1fr_auto] text-[13px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">
               <dt>Lead over the S&amp;P 500</dt><dd className={`num ${base.stats.actualValue - base.spy.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.spy.value)}</dd>

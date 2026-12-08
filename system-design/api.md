@@ -115,6 +115,15 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 
 | Method & path | Purpose |
 |---|---|
+| `GET /api/brokers/status` | `{configured, brokers[], syncedAt, connections:[{id, broker, disabled, accounts:[{id, name, mask, positions, error?}]}]}` (SnapTrade Personal) |
+| `POST /api/brokers/connect` `{broker, dark?}` | One-time SnapTrade connection-portal link for that broker (`connectionType: "read"`), returning to `<origin>/portfolio?connected=1` (local origins only) |
+| `POST /api/brokers/sync` | Pull positions + cash for every connected account into `data/brokers_snapshot.json` (mode 600) → `{ok, accounts, errors}` |
+| `DELETE /api/brokers/connections/:id` | Remove a broker connection at SnapTrade and drop its accounts locally |
+
+`/api/positions` rows carry `account`; `/api/positions` and `/api/portfolio/summary` add `accounts` (per-account totals) and the summary adds `webullValue`. Totals include every account; gains and benchmark figures cover the Webull account. Brokers also sync at startup when over 1 h old and every 15 min in market hours.
+
+| Method & path | Purpose |
+|---|---|
 | `GET /api/ask/status` | `{configured, provider, model, tools[]}`: the active provider (`gemini` when `GEMINI_API_KEY` is set, else `anthropic`; override with `ASK_PROVIDER`), and the MCP tools it gets. Gemini gets no `list_cards` or `cash_flow`; neither gets `add_category_rule` |
 | `POST /api/ask` `{question, history?:[{role, text}]}` | Streams NDJSON events: `tool {id, name, input}`, `tool_done {id, ok}`, `text {text}`, `done {usage}`, `error {message}`. Gemini (`GEMINI_MODEL`, a comma-separated fallback list, default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash`; busy/over-quota/missing models fall through to the next) or Claude Opus 5.5 (medium effort, server-side refusal fallback); up to 8 tool rounds. Needs `X-Pecunia: 1`; `503` without a key; quota and key errors come back as friendly `error` events |
 
