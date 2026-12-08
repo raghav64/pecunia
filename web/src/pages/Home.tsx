@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
+import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Position, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 import { useChangeTint, useReveal } from "../components/ui";
 import Accounts from "../components/Accounts";
@@ -236,6 +236,35 @@ function TickerCard({ symbol, q, label }: { symbol: string; q?: Quote | null; la
   );
 }
 
+type Row = Position & { accounts: string[] };
+/**
+ * One row per holding. In the all-accounts view the same symbol across accounts merges into one row:
+ * shares, value, today and cost add up; the return is measured on the shares that have a known cost.
+ * weight = share of this view's total (its positions plus its cash).
+ */
+function mergeBySymbol(rows: Position[], merge: boolean, cash: number): Row[] {
+  let out: Row[];
+  if (!merge) out = rows.map((r) => ({ ...r, accounts: [r.account] }));
+  else {
+    const by = new Map<string, Position[]>();
+    rows.forEach((r) => by.set(r.symbol, [...(by.get(r.symbol) ?? []), r]));
+    out = [...by.values()].map((g) => {
+      const qty = g.reduce((t, r) => t + r.qty, 0), value = g.reduce((t, r) => t + r.value, 0);
+      const day = g.reduce((t, r) => t + r.dayChange, 0);
+      const costed = g.filter((r) => r.avgCost > 0);
+      const cost = costed.reduce((t, r) => t + r.qty * r.avgCost, 0), costedValue = costed.reduce((t, r) => t + r.value, 0);
+      const costedQty = costed.reduce((t, r) => t + r.qty, 0);
+      return {
+        ...g[0], qty, value, dayChange: day, dayPct: value - day ? day / (value - day) : 0,
+        avgCost: costedQty ? cost / costedQty : 0, gain: costedValue - cost, gainPct: cost ? (costedValue - cost) / cost : 0,
+        accounts: g.map((r) => r.account),
+      };
+    });
+  }
+  const total = out.reduce((t, r) => t + r.value, 0) + cash;
+  return out.map((r) => ({ ...r, weight: total ? r.value / total : 0 })).sort((a, b) => b.value - a.value);
+}
+
 function PositionsTable() {
   const { data, error } = usePositions();
   const [broker] = useBroker();
@@ -243,8 +272,8 @@ function PositionsTable() {
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
-  const mine = (data?.positions ?? []).filter((p) => inBroker(broker, p.account));
   const cash = (data?.accounts ?? []).filter((a) => inBroker(broker, a.name)).reduce((t, a) => t + a.cash, 0);
+  const mine = mergeBySymbol((data?.positions ?? []).filter((p) => inBroker(broker, p.account)), broker === "All accounts", cash);
   const rows = mine.filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
   const shown = all || q ? rows : rows.slice(0, 8);
   return (
@@ -261,23 +290,24 @@ function PositionsTable() {
         <thead>
           <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
             <th className="pb-2 text-left font-medium">SYMBOL</th>
-            {["SHARES", "PRICE", "TODAY", "VALUE", "TOTAL RETURN"].map((h) => <th key={h} className="pb-2 text-right font-medium">{h}</th>)}
+            {["SHARES", "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="pb-2 text-right font-medium">{h}</th>)}
           </tr>
         </thead>
         <tbody>
-          {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={6} className="py-2"><Skeleton className="h-9" /></td></tr>)}
+          {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7} className="py-2"><Skeleton className="h-9" /></td></tr>)}
           {shown.map((p) => (
-            <tr key={`${p.account}:${p.symbol}`} className="border-b border-line last:border-0">
+            <tr key={`${p.accounts.join("|")}:${p.symbol}`} className="border-b border-line last:border-0">
               <td className="py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="num grid size-8 place-items-center rounded-full bg-raised text-[11px] font-medium text-tx-2">{p.symbol.slice(0, 2)}</span>
-                  <div><div className="font-semibold">{p.symbol}</div><div className="text-xs text-tx-2">{p.name}{multiAccount && <span className="text-tx-2"> · {p.account}</span>}</div></div>
+                  <div><div className="font-semibold">{p.symbol}</div><div className="text-xs text-tx-2">{p.name}{multiAccount && <span className="text-tx-2"> · {p.accounts.length > 1 ? `${p.accounts.length} accounts` : p.accounts[0]}</span>}</div></div>
                 </div>
               </td>
               <td className="num text-right text-tx-2">{p.qty.toFixed(3)}</td>
               <td className="num text-right">{money(p.price, 2)}</td>
               <td className={`num text-right ${tone(p.dayPct)}`}>{pct(p.dayPct)}</td>
               <td className="num text-right font-medium">{money(p.value)}</td>
+              <td className="num text-right text-tx-2">{plainPct(p.weight, 1)}</td>
               <td className="text-right">
                 <div className={`num ${tone(p.gain)}`}>{signedMoney(p.gain)}</div>
                 <div className="num text-[11px] text-tx-2">{pct(p.gainPct)}</div>
@@ -286,9 +316,9 @@ function PositionsTable() {
           ))}
         </tbody>
       </table>
-      {data && !q && data.positions.length > 8 && (
+      {data && !q && mine.length > 8 && (
         <button onClick={() => setAll((a) => !a)} className="w-full pt-2.5 text-center text-xs font-medium text-orange">
-          {all ? "Show top 8" : `View all ${data.positions.length} positions →`}
+          {all ? "Show top 8" : `View all ${mine.length} positions →`}
         </button>
       )}
     </section>

@@ -23,7 +23,8 @@ const ago = (iso: string) => {
 export default function Accounts() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const status = useQuery({ queryKey: ["brokers"], queryFn: () => api<Status>("/api/brokers/status"), enabled: !STATIC, retry: false });
+  // only used for connection state (expired logins) and the broker list; cards come from positions, so failures retry quietly
+  const status = useQuery({ queryKey: ["brokers"], queryFn: () => api<Status>("/api/brokers/status"), enabled: !STATIC, retry: 3, retryDelay: (n) => 2000 * (n + 1), refetchInterval: (q) => (q.state.error ? 30_000 : false) });
   const { data: pos } = usePositions();
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -123,7 +124,6 @@ export default function Accounts() {
         </div>
       </div>
       {status.data && !status.data.configured && <p className="mt-2 text-xs text-tx-2">To connect Robinhood, Fidelity and others, add SNAPTRADE_CLIENT_ID and SNAPTRADE_CONSUMER_KEY (free at snaptrade.com/personal) to .env and restart the server.</p>}
-      {status.error && <p className="mt-2 text-xs text-tx-2">Couldn't load your brokerage accounts just now; they'll appear on the next sync.</p>}
       {(busy || msg) && <p className={`mt-2 text-xs ${busy ? "text-tx-2" : msg?.ok ? "text-pos" : "text-neg"}`}>{busy ?? msg?.text}</p>}
       {(pos?.accounts?.length ?? 0) > 1 && <p className="mt-2 text-[11px] text-tx-2">The total includes every account. Gains, yearly return and the S&amp;P comparison cover the Webull account, the one with full trade history.</p>}
     </section>
