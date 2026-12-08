@@ -268,6 +268,7 @@ function mergeBySymbol(rows: Position[], merge: boolean, cash: number): Row[] {
 function PositionsTable() {
   const { data, error } = usePositions();
   const [broker] = useBroker();
+  const perBroker = broker !== "All accounts"; // the broker tabs also show your average price per share
   const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
@@ -290,11 +291,11 @@ function PositionsTable() {
         <thead>
           <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
             <th className="pb-2 text-left font-medium">SYMBOL</th>
-            {["SHARES", "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="pb-2 text-right font-medium">{h}</th>)}
+            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="pb-2 text-right font-medium">{h}</th>)}
           </tr>
         </thead>
         <tbody>
-          {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={7} className="py-2"><Skeleton className="h-9" /></td></tr>)}
+          {!data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={perBroker ? 8 : 7} className="py-2"><Skeleton className="h-9" /></td></tr>)}
           {shown.map((p) => (
             <tr key={`${p.accounts.join("|")}:${p.symbol}`} className="border-b border-line last:border-0">
               <td className="py-2.5">
@@ -304,6 +305,7 @@ function PositionsTable() {
                 </div>
               </td>
               <td className="num text-right text-tx-2">{p.qty.toFixed(3)}</td>
+              {perBroker && <td className="num text-right text-tx-2">{p.avgCost > 0 ? money(p.avgCost, 2) : "–"}</td>}
               <td className="num text-right">{money(p.price, 2)}</td>
               <td className={`num text-right ${tone(p.dayPct)}`}>{pct(p.dayPct)}</td>
               <td className="num text-right font-medium">{money(p.value)}</td>
