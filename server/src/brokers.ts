@@ -43,11 +43,15 @@ const mask = (n?: string | null) => (n ? n.replace(/\s/g, "").slice(-4) : "");
 /** Yahoo symbol for live prices: crypto trades as BTC-USD, share classes use a dash (BRK.B -> BRK-B). */
 const quoteSymbol = (sym: string, kind: string) => (kind === "crypto" ? `${sym}-USD` : sym.replace(".", "-"));
 
-/** Accounts under every connection. (listUserAccounts is retired for Personal keys; list per connection instead.) */
+/** Investment accounts with their broker name. Personal keys use listAllUserAccounts (listUserAccounts returns 410). */
 async function allAccounts() {
-  const auths = (await st().connections.listBrokerageAuthorizations()).data ?? [];
-  const lists = await Promise.all(auths.filter((a) => a.id).map((a) => st().connections.listBrokerageAuthorizationAccounts({ authorizationId: a.id! })));
-  return { auths, accounts: lists.flatMap((l) => l.data ?? []) };
+  const [auths, all] = await Promise.all([st().connections.listBrokerageAuthorizations(), st().accountInformation.listAllUserAccounts()]);
+  const brokerOf = Object.fromEntries((auths.data ?? []).map((a) => [a.id, a.brokerage?.display_name ?? a.brokerage?.name ?? a.name ?? "Brokerage"]));
+  const accounts = (all.data.results ?? []).filter((x: any) => x.kind === "investment").map((x: any) => ({
+    id: x.id as string, brokerage_authorization: x.connection_id as string, institution_name: brokerOf[x.connection_id] ?? "Brokerage",
+    name: (x.display_name as string | null) ?? null, number: x.masked_account_number as string,
+  }));
+  return { auths: auths.data ?? [], accounts };
 }
 
 export const brokersSnapshot = () => readJson<BrokersSnapshot>(SNAPSHOT());
@@ -91,7 +95,7 @@ export async function syncBrokers(): Promise<BrokersSnapshot> {
     try {
       const [pos, bal] = await Promise.all([
         st().accountInformation.getAllAccountPositions({ accountId: a.id }),
-        st().accountInformation.getUserAccountBalance({ accountId: a.id }),
+        st().accountInformation.getAccountBalancesV2({ accountId: a.id }),
       ]);
       const positions: BrokerPosition[] = (pos.data.results ?? [])
         .filter((p) => !p.cash_equivalent && num(p.units))
@@ -100,7 +104,7 @@ export async function syncBrokers(): Promise<BrokersSnapshot> {
           const kind = ins.kind ?? "other", symbol = (ins.symbol ?? "?").toUpperCase();
           return { symbol, quoteSymbol: quoteSymbol(symbol, kind), description: ins.description ?? symbol, kind, units: num(p.units)!, price: num(p.price), avgCost: num(p.cost_basis) };
         });
-      const cash = (bal.data ?? []).filter((b) => !b.currency?.code || b.currency.code === "USD").reduce((s, b) => s + (b.cash ?? 0), 0);
+      const cash = (bal.data.cash ?? []).filter((c) => !c.currency || c.currency === "USD").reduce((s, c) => s + (num(c.amount) ?? 0), 0);
       out.push({ ...base, cash, positions, asOf: pos.data.data_freshness?.as_of ?? null });
     } catch (e: any) {
       const prev = brokersSnapshot()?.accounts.find((x) => x.id === a.id); // keep the last good data, flag the error
