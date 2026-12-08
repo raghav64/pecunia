@@ -237,7 +237,7 @@ function PortfolioGlance() {
             <dl className="grid grid-cols-[1fr_auto] text-[13px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">
               <dt>Lead over the S&amp;P 500</dt><dd className={`num ${base.stats.actualValue - base.spy.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.spy.value)}</dd>
               <dt>Lead over the Nasdaq-100</dt><dd className={`num ${base.stats.actualValue - base.qqq.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.qqq.value)}</dd>
-              <dt>Your yearly return</dt>
+              <dt>Yearly return since {base.series[0]?.d.slice(0, 4)}</dt>
               <dd><span className="num">{plainPct(base.stats.irr)}</span><small className="block text-[11px] text-tx-2">S&amp;P <span className="num">{base.spy.irr == null ? "–" : plainPct(base.spy.irr)}</span> on the same dollars</small></dd>
             </dl>
           </>

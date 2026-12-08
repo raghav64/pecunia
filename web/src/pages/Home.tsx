@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { STATIC, useHistory, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
+import { STATIC, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 import { useChangeTint, useReveal } from "../components/ui";
 
@@ -37,6 +37,7 @@ function Header() {
   const { data: s, error } = useSummary();
   const tint = useChangeTint(s?.value);
   const reveal = useReveal(!!s);
+  const since = useSinceYear();
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
   const [whole, cents] = money(s.value, 2).split(".");
@@ -59,7 +60,7 @@ function Header() {
           <div className="mt-1.5 text-[13px] text-tx-2">
             <span className={`num font-medium ${tone(allTime)}`}>{pct(allTime / s.benchmark.netInvested, 1)}</span> total gain on{" "}
             <span className="num">{money(s.benchmark.netInvested)}</span> put in
-            <span className="text-tx-3"> · </span>yearly return <span className="num">{plainPct(s.benchmark.irr, 1)}</span>
+            <span className="text-tx-3"> · </span>yearly return{since ? ` since ${since}` : ""} <span className="num">{plainPct(s.benchmark.irr, 1)}</span>
           </div>
         )}
       </div>
@@ -285,6 +286,7 @@ function Allocation() {
 }
 
 function BenchCard() {
+  const since = useSinceYear();
   const { data: s } = useSummary();
   const b = s?.benchmark;
   if (!b) return <section className="card px-5 py-4.5"><Skeleton className="h-32" /></section>;
@@ -295,7 +297,7 @@ function BenchCard() {
       <div className={`num text-3xl font-medium ${ahead ? "text-pos" : "text-neg"}`}>{money(Math.abs(b.lead))}</div>
       <div className="text-xs text-tx-3">Same dollars, same dates · as of {b.asOf}</div>
       <div className="flex gap-6 pt-1.5">
-        <div><div className="text-[11px] text-tx-3">Your yearly return</div><div className="num text-[15px] font-medium">{plainPct(b.irr)}</div></div>
+        <div><div className="text-[11px] text-tx-3">Yearly return{since ? ` since ${since}` : ""}</div><div className="num text-[15px] font-medium">{plainPct(b.irr)}</div></div>
         <div><div className="text-[11px] text-tx-3">S&amp;P 500</div><div className="num text-[15px] font-medium text-tx-2">{plainPct(b.irrSpy)}</div></div>
       </div>
       <Link to="/analysis/benchmarks" className="block text-xs font-medium text-orange">Open comparison →</Link>

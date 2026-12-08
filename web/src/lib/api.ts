@@ -101,3 +101,6 @@ export type BasePayload = {
 };
 /** Portfolio series + SPY/QQQ shadows: the base every analysis page compares against. */
 export const useBase = () => useQuery({ queryKey: ["benchmarks"], queryFn: () => api<BasePayload>("/api/benchmarks"), staleTime: 5 * 60_000 });
+
+/** The year investing started (first day of the portfolio history), for labels like "yearly return since 2024". */
+export const useSinceYear = () => useBase().data?.series[0]?.d.slice(0, 4);
