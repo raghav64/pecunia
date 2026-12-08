@@ -29,6 +29,16 @@ export type Position = {
   value: number; dayChange: number; dayPct: number; weight: number;
   gain: number; gainPct: number; live: boolean; account: string;
 };
+/**
+ * Totals for one broker (all its accounts) or for everything.
+ * gain / invested: Webull = value minus the money put in (full trade history); other brokers = value of the
+ * positions minus their cost (average price x shares) plus cash, because their trade history isn't imported yet.
+ */
+export type BrokerTotal = {
+  broker: string; source: "webull" | "snaptrade" | "all"; accounts: string[]; value: number; cash: number;
+  dayChange: number; dayChangePct: number; gain: number; invested: number; gainPct: number; basis: "deposits" | "cost" | "mixed"; count: number;
+};
+export const brokerOf = (account: string) => account.split(" ··")[0];
 export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string; connectionId?: string; broker?: string };
 
 export async function positions(): Promise<{ positions: Position[]; cash: number; asOf: string; updated: string | null; quotes: Record<string, Quote | null>; accounts: AccountTotal[] }> {
@@ -79,7 +89,36 @@ export async function summary() {
   const live = Object.values(quotes).filter(Boolean) as Quote[];
   const a = analysis();
   const st = a?.stats ?? {};
+  // per-broker totals (Webull, Robinhood, Fidelity...) and the all-accounts total
+  const brokers = new Map<string, BrokerTotal>();
+  for (const acc of accounts) {
+    const broker = acc.source === "webull" ? "Webull" : acc.broker ?? brokerOf(acc.name);
+    const own = rows.filter((r) => r.account === acc.name);
+    const value = own.reduce((t, r) => t + r.value, 0) + acc.cash;
+    const day = own.reduce((t, r) => t + r.dayChange, 0);
+    let gain: number, invested: number;
+    if (acc.source === "webull" && a) { invested = st.net_invested; gain = value - invested; }
+    else {
+      const costed = own.filter((r) => r.avgCost > 0);
+      const cost = costed.reduce((t, r) => t + r.qty * r.avgCost, 0);
+      gain = costed.reduce((t, r) => t + r.value, 0) - cost;
+      invested = cost + acc.cash + own.filter((r) => !(r.avgCost > 0)).reduce((t, r) => t + r.value, 0); // no cost known: count at value (no gain)
+    }
+    const g = brokers.get(broker) ?? { broker, source: acc.source, accounts: [], value: 0, cash: 0, dayChange: 0, dayChangePct: 0, gain: 0, invested: 0, gainPct: 0, basis: acc.source === "webull" && a ? "deposits" : "cost", count: 0 } as BrokerTotal;
+    g.accounts.push(acc.name); g.value += value; g.cash += acc.cash; g.dayChange += day; g.gain += gain; g.invested += invested; g.count += own.length;
+    brokers.set(broker, g);
+  }
+  const byBroker = [...brokers.values()].map((g) => ({ ...g, dayChangePct: g.value - g.dayChange ? g.dayChange / (g.value - g.dayChange) : 0, gainPct: g.invested ? g.gain / g.invested : 0 }));
+  const sum = (k: "value" | "cash" | "dayChange" | "gain" | "invested" | "count") => byBroker.reduce((t, g) => t + g[k], 0);
+  const total: BrokerTotal = {
+    broker: "All accounts", source: "all", accounts: byBroker.flatMap((g) => g.accounts), value: sum("value"), cash: sum("cash"),
+    dayChange: sum("dayChange"), dayChangePct: 0, gain: sum("gain"), invested: sum("invested"), gainPct: 0, count: sum("count"),
+    basis: byBroker.every((g) => g.basis === "deposits") ? "deposits" : byBroker.every((g) => g.basis === "cost") ? "cost" : "mixed",
+  };
+  total.dayChangePct = total.value - total.dayChange ? total.dayChange / (total.value - total.dayChange) : 0;
+  total.gainPct = total.invested ? total.gain / total.invested : 0;
   return {
+    byBroker, total,
     value, cash, marketValue: mv,
     dayChange: day, dayChangePct: value - day ? day / (value - day) : 0,
     unrealizedPnl: mv - cost,

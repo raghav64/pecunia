@@ -227,6 +227,14 @@ function PortfolioGlance() {
   const multi = (s?.accounts?.length ?? 1) > 1;
   const webull = s?.webullValue ?? value; // money put in is only known for Webull, so the gain compares Webull with it
   const total = pos ? pos.positions.reduce((a, p) => a + p.value, 0) + pos.cash : 0;
+  const all = s?.total; // every account: gain vs money put in (Webull) / cost of current holdings (other brokers)
+  const brokers = s?.byBroker ?? [];
+  // the same stock held in several accounts counts once
+  const holdings = useMemo(() => {
+    const by = new Map<string, number>();
+    (pos?.positions ?? []).forEach((p) => by.set(p.symbol, (by.get(p.symbol) ?? 0) + p.value));
+    return [...by].sort((a, b) => b[1] - a[1]);
+  }, [pos]);
   const tint = useChangeTint(s?.value);
   return (
     <Glance id="portfolio" title="Your portfolio at a glance" sub="Value, returns and where the money sits. Each page on the right opens the full analysis.">
@@ -234,8 +242,15 @@ function PortfolioGlance() {
         {!base ? <Skeleton className="h-48" /> : (
           <>
             <div key={tint.n} className={`num -mx-1.5 w-fit rounded-lg px-1.5 text-[34px] font-medium leading-tight tracking-[-0.02em] ${tint.cls}`}>{money(value)}</div>
-            <div className="mb-3.5 text-[13px] text-tx-2"><span className={`num ${webull >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(webull - invested)}</span> on {money(invested)} put in{multi ? " (Webull)" : ""}{s ? " · live" : ""}</div>
-            <p className="mb-1 text-xs text-tx-2">Compared at the last full refresh, {dayLabel(base.end)}</p>
+            <div className="mb-3.5 text-[13px] text-tx-2">
+              {all && multi ? (
+                <><span className={`num ${all.gain >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(all.gain)}</span> across {all.accounts.length} accounts{s ? " · live" : ""}
+                  <span className="block text-xs">{brokers.map((b) => `${b.broker} ${b.gain >= 0 ? "+" : "−"}${money(Math.abs(b.gain))}`).join(" · ")}</span></>
+              ) : (
+                <><span className={`num ${webull >= invested ? "text-pos" : "text-neg"}`}>{signedMoney(webull - invested)}</span> on {money(invested)} put in{s ? " · live" : ""}</>
+              )}
+            </div>
+            <p className="mb-1 text-xs text-tx-2">{multi ? "Webull account, compared" : "Compared"} at the last full refresh, {dayLabel(base.end)}</p>
             <dl className="grid grid-cols-[1fr_auto] text-[13px] [&>dd]:border-t [&>dd]:border-line [&>dd]:py-[11px] [&>dd]:text-right [&>dt]:border-t [&>dt]:border-line [&>dt]:py-[11px] [&>dt]:text-tx-2">
               <dt>Lead over the S&amp;P 500</dt><dd className={`num ${base.stats.actualValue - base.spy.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.spy.value)}</dd>
               <dt>Lead over the Nasdaq-100</dt><dd className={`num ${base.stats.actualValue - base.qqq.value >= 0 ? "text-pos" : "text-neg"}`}>{signedMoney(base.stats.actualValue - base.qqq.value)}</dd>
@@ -248,8 +263,17 @@ function PortfolioGlance() {
       <Panel title="Largest holdings" note="share of portfolio">
         {!pos ? <Skeleton className="h-40" /> : (
           <>
-            <Bars rows={pos.positions.slice(0, 6).map((p) => [p.symbol, (p.value / total) * 100])} max={(pos.positions[0]?.value / total) * 100 || 1} fmt={(v) => `${v.toFixed(1)}%`} />
-            <p className="mt-3 text-xs text-tx-2">and {Math.max(0, pos.positions.length - 6)} more · plus {money(pos.cash)} cash · <Link to="/portfolio" className="underline hover:text-tx">all positions</Link></p>
+            <Bars rows={holdings.slice(0, 6).map(([sym, v]) => [sym, (v / total) * 100])} max={((holdings[0]?.[1] ?? 0) / total) * 100 || 1} fmt={(v) => `${v.toFixed(1)}%`} />
+            <p className="mt-3 text-xs text-tx-2">and {Math.max(0, holdings.length - 6)} more · plus {money(pos.cash)} cash · <Link to="/portfolio" className="underline hover:text-tx">all positions</Link></p>
+            {multi && (
+              <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                {brokers.map((b) => (
+                  <Link key={b.broker} to={`/portfolio?broker=${encodeURIComponent(b.broker)}`} className="press rounded-full border border-line px-3 py-1 text-xs hover:border-orange">
+                    <b className="font-semibold">{b.broker}</b> <span className="num text-tx-2">{money(b.value)}</span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </>
         )}
       </Panel>

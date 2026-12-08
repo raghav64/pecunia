@@ -7,7 +7,7 @@ export type Quote = {
 };
 export type Summary = {
   value: number; cash: number; marketValue: number; dayChange: number; dayChangePct: number; unrealizedPnl: number;
-  positionsAsOf: string; positionsUpdated: string | null; accounts?: AccountTotal[]; webullValue?: number; pricesAsOf: number | null; marketState: "open" | "closed"; count: number;
+  positionsAsOf: string; positionsUpdated: string | null; accounts?: AccountTotal[]; webullValue?: number; byBroker?: BrokerTotal[]; total?: BrokerTotal; pricesAsOf: number | null; marketState: "open" | "closed"; count: number;
   benchmark: null | {
     asOf: string; you: number; spy: number; qqq: number; lead: number; irr: number; irrSpy: number;
     twr: number; twrSpy: number; dd: number; ddSpy: number; netInvested: number;
@@ -17,6 +17,11 @@ export type Position = {
   symbol: string; name: string; sector: string; qty: number; avgCost: number; price: number; prevClose: number;
   value: number; dayChange: number; dayPct: number; weight: number; gain: number; gainPct: number; live: boolean; account: string;
 };
+export type BrokerTotal = {
+  broker: string; source: "webull" | "snaptrade" | "all"; accounts: string[]; value: number; cash: number;
+  dayChange: number; dayChangePct: number; gain: number; invested: number; gainPct: number; basis: "deposits" | "cost" | "mixed"; count: number;
+};
+export const brokerOf = (account: string) => account.split(" ··")[0];
 export type AccountTotal = { name: string; source: "webull" | "snaptrade"; value: number; cash: number; count: number; error?: string; connectionId?: string; broker?: string };
 export type Positions = { positions: Position[]; cash: number; asOf: string; accounts?: AccountTotal[]; allocation: { sector: string; value: number; weight: number }[] };
 export type HistoryPoint = { d: string; value: number; invested: number; spy: number; qqq: number };

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { STATIC, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
+import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type HistoryPoint, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
 import { useChangeTint, useReveal } from "../components/ui";
 import Accounts from "../components/Accounts";
@@ -9,7 +9,17 @@ import Accounts from "../components/Accounts";
 const RANGES = ["1W", "1M", "3M", "YTD", "1Y", "ALL"] as const;
 const INDEXES = [["SPY", "S&P 500"], ["QQQ", "Nasdaq-100"]] as const;
 
+/** Which broker the page is drilled into (?broker=Robinhood); "All accounts" by default. */
+function useBroker(): [string, (b: string) => void] {
+  const [params, setParams] = useSearchParams();
+  const b = params.get("broker") ?? "All accounts";
+  return [b, (v) => { if (v === "All accounts") params.delete("broker"); else params.set("broker", v); setParams(params, { replace: true }); }];
+}
+const inBroker = (broker: string, account: string) => broker === "All accounts" || brokerOf(account) === broker;
+
 export default function Home() {
+  const [broker] = useBroker();
+  const webullView = broker === "All accounts" || broker === "Webull";
   const settings = useSettings();
   const watch = settings.data?.watchlist ?? [];
   const symbols = ["SPY", "QQQ", ...watch];
@@ -18,13 +28,17 @@ export default function Home() {
     <div className="mx-auto max-w-[1320px] space-y-7 px-12 pb-12 pt-9">
       <Header />
       <Accounts />
-      <ValueChart />
+      {webullView && <ValueChart />}
       <Watchlist symbols={symbols} />
       <div className="grid grid-cols-[1fr_372px] items-start gap-5">
         <PositionsTable />
         <div className="space-y-5">
           <Allocation />
-          <BenchCard />
+          {webullView ? <BenchCard /> : (
+            <section className="card px-5 py-4.5 text-[13px] text-tx-2">
+              History, yearly return and the S&amp;P comparison cover the Webull account for now. {broker}'s trade history isn't imported yet.
+            </section>
+          )}
         </div>
       </div>
     </div>
@@ -37,34 +51,47 @@ function Skeleton({ className = "" }: { className?: string }) {
 
 function Header() {
   const { data: s, error } = useSummary();
-  const tint = useChangeTint(s?.value);
+  const [broker, setBroker] = useBroker();
+  const tint = useChangeTint(broker === "All accounts" ? s?.value : s?.byBroker?.find((b) => b.broker === broker)?.value);
   const reveal = useReveal(!!s);
   const since = useSinceYear();
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   if (!s) return <Skeleton className="h-28 w-[520px]" />;
-  const [whole, cents] = money(s.value, 2).split(".");
-  // the gain and return compare the Webull account with the money put into it (other brokers have no trade history here yet)
-  const multi = (s.accounts?.length ?? 1) > 1;
-  const allTime = s.benchmark ? (s.webullValue ?? s.value) - s.benchmark.netInvested : s.unrealizedPnl;
+  const brokers = s.byBroker ?? [];
+  const g = (broker === "All accounts" ? s.total : brokers.find((b) => b.broker === broker)) ?? s.total;
+  const value = g?.value ?? s.value, day = g?.dayChange ?? s.dayChange, dayPct = g?.dayChangePct ?? s.dayChangePct;
+  const allTime = g ? g.gain : s.benchmark ? s.value - s.benchmark.netInvested : s.unrealizedPnl;
+  const invested = g?.invested ?? s.benchmark?.netInvested ?? 0;
+  const [whole, cents] = money(value, 2).split(".");
+  const basisText = !g || g.basis === "deposits" ? "put in" : g.basis === "cost" ? "cost of current holdings" : "(Webull deposits + other brokers' cost)";
+  const showIrr = s.benchmark && (broker === "All accounts" || broker === "Webull");
   return (
     <header className={`flex items-end justify-between ${reveal}`}>
       <div>
-        <div className="text-[13px] text-tx-2">Total portfolio value</div>
+        {brokers.length > 1 && (
+          <div className="mb-3 inline-flex gap-0.5 rounded-full bg-raised/70 p-1" role="tablist" aria-label="Account">
+            {["All accounts", ...brokers.map((b) => b.broker)].map((b) => (
+              <button key={b} role="tab" aria-selected={b === broker} onClick={() => setBroker(b)}
+                className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${b === broker ? "bg-sel text-sel-tx" : "text-tx-2 hover:text-tx"}`}>{b}</button>
+            ))}
+          </div>
+        )}
+        <div className="text-[13px] text-tx-2">{broker === "All accounts" ? (brokers.length > 1 ? `Total across ${g?.accounts.length ?? ""} accounts` : "Total portfolio value") : `${broker} · ${g?.accounts.length ?? 1} account${(g?.accounts.length ?? 1) === 1 ? "" : "s"}`}</div>
         <div key={tint.n} className={`num -mx-1.5 mt-1 w-fit rounded-lg px-1.5 text-[46px] font-medium leading-none tracking-tight ${tint.cls}`}>
           {whole}<span className="text-[28px] text-tx-3">.{cents}</span>
         </div>
         <div className="mt-3 flex items-center gap-2.5 text-[13px]">
-          <span className={`num text-[13px] ${tone(s.dayChange)}`}>{signedMoney(s.dayChange, 2)}</span>
-          <span className={`num rounded-full px-2 py-0.5 text-xs font-medium ${s.dayChange >= 0 ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>{pct(s.dayChangePct, 2)}</span>
+          <span className={`num text-[13px] ${tone(day)}`}>{signedMoney(day, 2)}</span>
+          <span className={`num rounded-full px-2 py-0.5 text-xs font-medium ${day >= 0 ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>{pct(dayPct, 2)}</span>
           <span className="text-tx-2">today</span>
           <span className="text-tx-3">·</span>
-          <span className={`num ${tone(allTime)}`}>{signedMoney(allTime)} <span className="text-tx-2">all-time{multi ? " (Webull)" : ""}</span></span>
+          <span className={`num ${tone(allTime)}`}>{signedMoney(allTime)} <span className="text-tx-2">all-time</span></span>
         </div>
-        {s.benchmark && s.benchmark.netInvested > 0 && (
+        {invested > 0 && (
           <div className="mt-1.5 text-[13px] text-tx-2">
-            <span className={`num font-medium ${tone(allTime)}`}>{pct(allTime / s.benchmark.netInvested, 1)}</span> total gain on{" "}
-            <span className="num">{money(s.benchmark.netInvested)}</span> put in
-            <span className="text-tx-3"> · </span>yearly return{since ? ` since ${since}` : ""} <span className="num">{plainPct(s.benchmark.irr, 1)}</span>
+            <span className={`num font-medium ${tone(allTime)}`}>{pct(allTime / invested, 1)}</span> total gain on{" "}
+            <span className="num">{money(invested)}</span> {basisText}
+            {showIrr && <><span className="text-tx-3"> · </span>yearly return{since ? ` since ${since}` : ""}{brokers.length > 1 && broker === "All accounts" ? " (Webull)" : ""} <span className="num">{plainPct(s.benchmark!.irr, 1)}</span></>}
           </div>
         )}
       </div>
@@ -94,7 +121,7 @@ function ValueChart() {
     const pts: HistoryPoint[] = [...data];
     const today = (STATIC && s?.pricesAsOf ? new Date(s.pricesAsOf) : new Date()).toISOString().slice(0, 10);
     const last = pts[pts.length - 1];
-    if (s && today > last.d) pts.push({ ...last, d: today, value: s.value }); // live point
+    if (s && today > last.d) pts.push({ ...last, d: today, value: s.webullValue ?? s.value }); // live point (the history is Webull's)
     return pts;
   }, [data, s]);
   const ticks = useMemo(() => {
@@ -211,18 +238,21 @@ function TickerCard({ symbol, q, label }: { symbol: string; q?: Quote | null; la
 
 function PositionsTable() {
   const { data, error } = usePositions();
+  const [broker] = useBroker();
   const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
-  const rows = (data?.positions ?? []).filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
+  const mine = (data?.positions ?? []).filter((p) => inBroker(broker, p.account));
+  const cash = (data?.accounts ?? []).filter((a) => inBroker(broker, a.name)).reduce((t, a) => t + a.cash, 0);
+  const rows = mine.filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
   const shown = all || q ? rows : rows.slice(0, 8);
   return (
     <section className="card px-6 pb-2.5 pt-5">
       <div className="flex items-center justify-between pb-3.5">
         <div>
           <h2 className="text-[15px] font-semibold">Positions</h2>
-          <div className="text-xs text-tx-2">{data ? `${data.positions.length} holdings · ${money(data.cash)} cash` : "…"}</div>
+          <div className="text-xs text-tx-2">{data ? `${mine.length} holdings · ${money(data.accounts ? cash : data.cash)} cash` : "…"}</div>
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search holdings…"
           className="w-48 rounded-full border border-line-strong bg-transparent px-3 py-1.5 text-xs outline-none placeholder:text-tx-3 focus:border-orange" />
@@ -267,7 +297,19 @@ function PositionsTable() {
 
 function Allocation() {
   const { data } = usePositions();
-  const a = data?.allocation ?? [];
+  const [broker] = useBroker();
+  // recomputed for the selected broker: sector share of its positions plus its cash
+  const a = useMemo(() => {
+    if (!data) return [];
+    if (broker === "All accounts" || !data.accounts) return data.allocation;
+    const rows = data.positions.filter((p) => inBroker(broker, p.account));
+    const cash = data.accounts.filter((x) => inBroker(broker, x.name)).reduce((t, x) => t + x.cash, 0);
+    const by = new Map<string, number>();
+    rows.forEach((r) => by.set(r.sector, (by.get(r.sector) ?? 0) + r.value));
+    if (cash > 0) by.set("Cash", (by.get("Cash") ?? 0) + cash);
+    const total = [...by.values()].reduce((t, v) => t + v, 0) || 1;
+    return [...by].map(([sector, value]) => ({ sector, value, weight: value / total })).sort((x, y) => y.value - x.value);
+  }, [data, broker]);
   const max = a[0]?.weight ?? 1;
   const top2 = a.slice(0, 2);
   const conc = top2.reduce((s, x) => s + x.weight, 0);

@@ -120,7 +120,7 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 | `POST /api/brokers/sync` | Pull positions + cash for every connected account into `data/brokers_snapshot.json` (mode 600) → `{ok, accounts, errors}` |
 | `DELETE /api/brokers/connections/:id` | Remove a broker connection at SnapTrade and drop its accounts locally |
 
-`/api/positions` rows carry `account`; `/api/positions` and `/api/portfolio/summary` add `accounts` (per-account totals) and the summary adds `webullValue`. Totals include every account; gains and benchmark figures cover the Webull account. Brokers also sync at startup when over 1 h old and every 15 min in market hours.
+`/api/positions` rows carry `account`; `/api/positions` and `/api/portfolio/summary` add `accounts` (per-account totals) and the summary adds `webullValue`, `byBroker` and `total` (gain basis: Webull deposits; other brokers' cost of current holdings). Totals include every account; gains and benchmark figures cover the Webull account. Brokers also sync at startup when over 1 h old and every 15 min in market hours.
 
 | Method & path | Purpose |
 |---|---|

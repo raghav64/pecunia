@@ -35,6 +35,7 @@ export default function Accounts() {
     return () => document.removeEventListener("mousedown", close);
   }, []);
 
+  const drill = (broker: string) => { params.set("broker", broker); setParams(params, { replace: true }); };
   const refreshAll = () => ["brokers", "positions", "summary"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   async function sync(label = "Syncing…") {
     setBusy(label); setMsg(null);
@@ -75,14 +76,14 @@ export default function Accounts() {
           <h2 id="accounts-h" className="mr-1 text-[15px] font-semibold">Accounts</h2>
           <span className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2">
             <Landmark size={15} className="text-orange" />
-            <span><b className="block text-[13px] font-semibold">Webull</b><span className="block text-[11px] text-tx-2">{webull ? money(webull.value) : "…"} · Webull API</span></span>
+            <button onClick={() => drill("Webull")} className="text-left"><b className="block text-[13px] font-semibold">Webull</b><span className="block text-[11px] text-tx-2">{webull ? money(webull.value) : "…"} · Webull API</span></button>
           </span>
           {(pos?.accounts ?? []).filter((t) => t.source === "snaptrade").map((t) => {
             const disabled = st?.connections.find((c) => c.id === t.connectionId)?.disabled;
             return (
               <span key={t.name} className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2 ${t.error || disabled ? "border-neg/60" : "border-line"}`}>
                 <Landmark size={15} className="text-orange" />
-                <span>
+                <span role="button" tabIndex={0} onClick={() => drill(t.broker ?? t.name)} onKeyDown={(e) => e.key === "Enter" && drill(t.broker ?? t.name)} className="cursor-pointer">
                   <b className="block text-[13px] font-semibold">{t.name}</b>
                   <span className="block text-[11px] text-tx-2">
                     {disabled ? <span className="text-neg">Login expired: reconnect</span> : t.error ? <span className="text-neg">Last sync failed</span>
