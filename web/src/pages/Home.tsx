@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Area, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { STATIC, brokerOf, useHistory, useSinceYear, useLiveStream, usePositions, useQuotes, useSettings, useSummary, type BrokerTotal, type HistoryPoint, type Position, type Quote } from "../lib/api";
 import { clock, longDate, money, pct, plainPct, shortDate, signedMoney, tone } from "../lib/format";
@@ -306,10 +307,16 @@ function PositionsTable() {
   const multiAccount = (data?.accounts?.length ?? 1) > 1;
   const [q, setQ] = useState("");
   const [all, setAll] = useState(false);
+  // click a sortable header: highest first, then lowest first, then back to the default (by value)
+  const [sort, setSort] = useState<{ key: "weight" | "gain"; dir: "desc" | "asc" } | null>(null);
+  const cycle = (key: "weight" | "gain") =>
+    setSort((cur) => (!cur || cur.key !== key ? { key, dir: "desc" } : cur.dir === "desc" ? { key, dir: "asc" } : null));
   if (error) return <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>;
   const cash = (data?.accounts ?? []).filter((a) => inView(broker, a.name)).reduce((t, a) => t + a.cash, 0);
   const mine = mergeBySymbol((data?.positions ?? []).filter((p) => inView(broker, p.account)), isGroup(broker), cash);
-  const rows = mine.filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()));
+  const rows = mine
+    .filter((p) => !q || (p.symbol + " " + p.name).toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (sort ? (sort.dir === "desc" ? 1 : -1) * (b[sort.key] - a[sort.key]) : b.value - a.value));
   const shown = all || q ? rows : rows.slice(0, 8);
   return (
     <section className="card px-6 pb-2.5 pt-5">
@@ -325,7 +332,19 @@ function PositionsTable() {
         <thead>
           <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
             <th className="pb-2 text-left font-medium">SYMBOL</th>
-            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE", "% OF PORTFOLIO", "TOTAL RETURN"].map((h) => <th key={h} className="whitespace-nowrap pb-2 pl-5 text-right font-medium">{h}</th>)}
+            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE"].map((h) => <th key={h} className="whitespace-nowrap pb-2 pl-5 text-right font-medium">{h}</th>)}
+            {([["weight", "% OF PORTFOLIO"], ["gain", "TOTAL RETURN"]] as const).map(([key, label]) => {
+              const on = sort?.key === key;
+              const Icon = !on ? ArrowUpDown : sort!.dir === "desc" ? ArrowDown : ArrowUp;
+              return (
+                <th key={key} className="whitespace-nowrap pb-2 pl-5 text-right font-medium" aria-sort={on ? (sort!.dir === "desc" ? "descending" : "ascending") : "none"}>
+                  <button onClick={() => cycle(key)} className={`inline-flex items-center gap-1 rounded tracking-wide hover:text-tx ${on ? "text-tx" : ""}`}
+                    title={!on ? "Sort highest first" : sort!.dir === "desc" ? "Sort lowest first" : "Back to sorting by value"}>
+                    {label} <Icon size={12} className={on ? "text-orange" : "opacity-60"} />
+                  </button>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
