@@ -34,6 +34,7 @@ Pecunia uses three measures that do work:
 | **Portfolio** | Live value across every connected brokerage (Webull, plus Robinhood, Fidelity, Schwab and others through SnapTrade, read-only), markets and watchlist, positions marked to live prices with their account, sector allocation |
 | **S&P 500 / Nasdaq** | Dollar-for-dollar shadow, who's ahead over time, TWR by period, calendar years, drawdowns |
 | **Compare any ticker** | Same shadow analysis for any symbol (run live via the local server) |
+| **Stock score** | Rate any US-listed ticker on *theme + quality + a fair price*: revenue growth, gross margin, profitability & cash flow, balance sheet, valuation (P/E, PEG or P/S by stage, vs the stock's own range) and dilution, scored 1–5 from SEC filings; theme and moat rated 1–5 by Gemini. Your weights turn them into a 0–100 score, with per-category overrides, risk flags and a leaderboard |
 | **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
 | **Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
 | **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, drill-down into any category, top merchants, subscriptions with price-change alerts, unusual charges, filterable transactions |

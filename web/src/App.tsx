@@ -10,12 +10,14 @@ import Sectors from "./pages/Sectors";
 import Data from "./pages/Data";
 import Spending from "./pages/Spending";
 import SpendingTrends from "./pages/SpendingTrends";
+import StockScore from "./pages/StockScore";
 import { useTheme } from "./lib/theme";
 import { STATIC } from "./lib/api";
 
 export const ANALYSES = [
   { slug: "benchmarks", group: "invest", title: "S&P 500 / Nasdaq", desc: "Same dollars, same dates", page: Benchmarks },
   { slug: "compare", group: "invest", title: "Compare any ticker", desc: "Shadow your deposits into any stock", page: Compare },
+  { slug: "stock-score", group: "invest", title: "Stock score", desc: "Rate any ticker: theme + quality + fair price", page: StockScore },
   { slug: "dips", group: "invest", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
   { slug: "sectors", group: "invest", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
   { slug: "data", group: "invest", title: "Trades & data", desc: "Every trade, method, reconciliation", page: Data },

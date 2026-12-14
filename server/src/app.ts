@@ -18,6 +18,7 @@ import { shadowList, shadowSeries, tradeData } from "./analysis.js";
 import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Turn } from "./ask.js";
 import { stream as honoStream } from "hono/streaming";
 import { brokersStatus, connectLink, disconnect as disconnectBroker, syncBrokers } from "./brokers.js";
+import { TICKER, getStock, listStocks, rateQualitative, stockErrorMessage } from "./stocks.js";
 import { configured, exchange, linkToken, plaidEnv, publicItems, removeItem, syncSpending } from "./plaid.js";
 
 export const app = new Hono();
@@ -161,6 +162,22 @@ app.post("/api/brokers/sync", requireAppHeader, async (c) => {
 });
 app.delete("/api/brokers/connections/:id", requireAppHeader, async (c) => {
   try { await disconnectBroker(c.req.param("id")!); return c.json({ ok: true }); } catch (e) { return fail(c, e, "Couldn't disconnect that account. Try again in a minute."); }
+});
+
+// Stock score: quantitative ratings (SEC + Yahoo) and Gemini-rated Theme/Moat. Weights are applied client-side.
+app.get("/api/stocks", (c) => c.json(listStocks()));
+app.get("/api/stock/:t", async (c) => {
+  const t = (c.req.param("t") ?? "").toUpperCase();
+  if (!TICKER.test(t)) return c.json({ error: { code: "BAD_SYMBOL", message: "invalid ticker" } }, 400);
+  try { return c.json(await getStock(t, c.req.query("refresh") === "1")); }
+  catch (e: any) { return c.json({ error: { code: "SCORE_FAILED", message: stockErrorMessage(e) } }, (e?.status ?? 500) as any); }
+});
+app.post("/api/stock/:t/qualitative", requireAppHeader, async (c) => {
+  const t = (c.req.param("t") ?? "").toUpperCase();
+  if (!TICKER.test(t)) return c.json({ error: { code: "BAD_SYMBOL", message: "invalid ticker" } }, 400);
+  const body = await c.req.json().catch(() => ({}));
+  try { return c.json(await rateQualitative(t, body.refresh === true)); }
+  catch (e: any) { return c.json({ error: { code: "RATING_FAILED", message: stockErrorMessage(e) } }, (e?.status && e.status < 600 ? e.status : 502) as any); }
 });
 
 app.get("/api/settings", (c) => c.json(getSettings()));

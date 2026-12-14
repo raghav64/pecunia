@@ -115,6 +115,14 @@ All Plaid POST/DELETE routes require `X-Pecunia: 1`.
 
 | Method & path | Purpose |
 |---|---|
+| `GET /api/stocks` | Every scored ticker (leaderboard): quantitative categories, flags, risk, and cached Theme/Moat ratings |
+| `GET /api/stock/:t[?refresh=1]` | Runs `scripts/stock_score.py` when the result is missing or over a day old: SEC XBRL company facts (quarterly figures rebuilt from year-to-date filings, splits adjusted) + Yahoo prices → six categories rated 1–5 with reasons and metrics, risk flags and series. `422` for tickers not in SEC filings |
+| `POST /api/stock/:t/qualitative` `{refresh?}` | Theme and Moat rated 1–5 by Gemini (JSON schema output; Google Search grounding when the key allows it, which the free tier doesn't). Sends only public company information. Cached for a week; needs `X-Pecunia: 1` |
+
+Weights (default theme 10, growth 20, margin 15, profit 10, balance 10, moat 10, valuation 15, dilution 10) and per-category overrides live in the browser; the 0–100 score is `(weighted mean of ratings − 1) / 4`, re-weighted over the categories that have a rating.
+
+| Method & path | Purpose |
+|---|---|
 | `GET /api/brokers/status` | `{configured, brokers[], syncedAt, connections:[{id, broker, disabled, accounts:[{id, name, mask, positions, error?}]}]}` (SnapTrade Personal) |
 | `POST /api/brokers/connect` `{broker, dark?}` | One-time SnapTrade connection-portal link for that broker (`connectionType: "read"`), returning to `<origin>/portfolio?connected=1` (local origins only) |
 | `POST /api/brokers/sync` | Pull positions + cash for every connected account into `data/brokers_snapshot.json` (mode 600) → `{ok, accounts, errors}` |
