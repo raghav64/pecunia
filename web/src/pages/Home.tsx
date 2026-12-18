@@ -1,3 +1,4 @@
+import AskBox from "../components/AskBox";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
@@ -52,6 +53,7 @@ export default function Home() {
       <Accounts />
       {webullView && <ValueChart />}
       <Watchlist symbols={symbols} />
+      <AskBox topic="portfolio" />
       <div className="grid grid-cols-[1fr_372px] items-start gap-5">
         <PositionsTable />
         <div className="space-y-5">

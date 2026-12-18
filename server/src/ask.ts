@@ -10,7 +10,9 @@
  *               gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash): when Google answers a model as busy (503),
  *               over quota (429) or missing (404) before any output, the next one is tried. On the free tier Google may
  *               use prompts to improve its products and human reviewers may read them, so this provider
- *               gets fewer tools: no card balances/limits (list_cards) and no investing figures (cash_flow).
+ *               gets fewer tools: no card balances/limits (list_cards). Investing figures are allowed (the user chose
+ *               the free tier for the portfolio chat on 2026-12-17).
+ * Topics: "spending" (Spending page) and "portfolio" (Portfolio page) each get only their own tools.
  *  - anthropic: Claude Opus 5.5 (ANTHROPIC_API_KEY), medium effort, server-side refusal fallback.
  * The write tool (add_category_rule) is never offered: the web UI has no approval step.
  */
@@ -23,10 +25,16 @@ import { DATA, ROOT, UV } from "./config.js";
 
 const CLAUDE_MODEL = "claude-opus-5-5";
 const MAX_ROUNDS = 8; // tool-call rounds per question
+const GEMINI_TIMEOUT_MS = 120_000; // the free tier sometimes never answers: give up on a model after this and try the next
 const EXCLUDED: Record<Provider, Set<string>> = {
   anthropic: new Set(["add_category_rule"]),
-  gemini: new Set(["add_category_rule", "list_cards", "cash_flow"]), // keep balances, limits and investing off the free tier
+  gemini: new Set(["add_category_rule", "list_cards"]), // keep card balances and limits off the free tier
 };
+/** Each chat box gets only its own tools: the portfolio box can't read card spending and vice versa. */
+export type Topic = "spending" | "portfolio";
+const PORTFOLIO_TOOLS = new Set(["invested", "trades", "monthly_invested", "holdings", "portfolio_stats", "query_trades", "cash_flow"]);
+const inTopic = (topic: Topic, name: string) => (topic === "portfolio" ? PORTFOLIO_TOOLS.has(name) : !PORTFOLIO_TOOLS.has(name) || name === "cash_flow");
+const offeredTools = (all: McpTool[], p: Provider, topic: Topic) => all.filter((t) => !EXCLUDED[p].has(t.name) && inTopic(topic, t.name));
 
 type Provider = "gemini" | "anthropic";
 export const provider = (): Provider =>
@@ -68,8 +76,8 @@ function connect() {
 }
 
 /** Names of the tools the chat can use (connects to the MCP server if needed). */
-export async function askTools() {
-  return (await connect()).tools.filter((t) => !EXCLUDED[provider()].has(t.name)).map((t) => t.name);
+export async function askTools(topic: Topic = "spending") {
+  return offeredTools((await connect()).tools, provider(), topic).map((t) => t.name);
 }
 
 /** Runs one MCP tool and returns its text, emitting progress. Names outside the offered set are refused. */
@@ -88,25 +96,29 @@ async function runTool(client: Client, offered: Set<string>, id: string, name: s
   }
 }
 
-const system = () => `You are the assistant inside Pecunia, the user's personal finance app. You answer questions about their own credit card spending and investing using the tools, which read their real data on this machine.
+const system = (topic: Topic) => `You are the assistant inside Pecunia, the user's personal finance app. You answer questions about their own ${topic === "portfolio" ? "investing (trades, holdings, returns)" : "credit card spending"} using the tools, which read their real data on this machine.
 
 - Use the tools for every number; never guess or estimate figures. Call several tools at once when they're independent.
 - Quote totals exactly as the tools return them. Avoid doing your own arithmetic; if you must add or subtract, list the figures you combined so the reader can check, and make sure the result is right.
-- Before comparing periods, check data_status: some cards only have ~90 days of history, so older months undercount. Say so when it affects the answer.
-- Months are YYYY-MM. Today is ${new Date().toISOString().slice(0, 10)}; the current month may be partial.
-- Spending totals exclude card payments, transfers and income; refunds are negative.
+${topic === "portfolio" ? `- "Invested in X" means dollars bought (and net of sales when there were any). Companies can be named loosely ("google", "apple"): pass them as the symbol and the tool resolves the ticker. Say which ticker(s) the answer covers.
+- Trade history is the Webull account only; holdings also include other linked brokers. Say so if a question needs another broker's trades.
+- Resolve relative dates yourself: "last month" is the previous calendar month, "this year" starts Jan 1. State the period you used.
+- Use query_trades (read-only SQL) only when invested, trades, monthly_invested, holdings and portfolio_stats can't answer.
+- This is information about the user's own account, not investment advice; don't recommend buying or selling.` : `- Before comparing periods, check data_status: some cards only have ~90 days of history, so older months undercount. Say so when it affects the answer.
+- Spending totals exclude card payments, transfers and income; refunds are negative.`}
+- Months are YYYY-MM. Today is ${new Date().toLocaleDateString("en-CA")} (the user's local date); the current month may be partial.
 - Answer in a few short sentences or a short bulleted list, leading with the direct answer. Use **bold** for key figures. Round dollars to whole numbers unless cents matter. No tables, no headings.
 - If the data can't answer the question, say what's missing.`;
 
 /** Runs one question to completion, emitting progress and answer text as it streams. */
-export async function ask(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal) {
-  return provider() === "gemini" ? askGemini(question, history, emit, signal) : askClaude(question, history, emit, signal);
+export async function ask(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal, topic: Topic = "spending") {
+  return provider() === "gemini" ? askGemini(question, history, emit, signal, topic) : askClaude(question, history, emit, signal, topic);
 }
 
-async function askClaude(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal) {
+async function askClaude(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal, topic: Topic) {
   const client = new Anthropic();
   const { client: mcpClient, tools: all } = await connect();
-  const offered = all.filter((t) => !EXCLUDED.anthropic.has(t.name));
+  const offered = offeredTools(all, "anthropic", topic);
   const offeredNames = new Set(offered.map((t) => t.name));
   const tools: Anthropic.Beta.BetaTool[] = offered.map((t) => ({
     name: t.name, description: t.description ?? "",
@@ -128,7 +140,7 @@ async function askClaude(question: string, history: Turn[], emit: (e: AskEvent) 
         output_config: { effort: "medium" },
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default", // a declined answer is retried on a fallback model instead of failing
-        system: system(),
+        system: system(topic),
         tools,
         messages,
       },
@@ -166,12 +178,12 @@ async function askClaude(question: string, history: Turn[], emit: (e: AskEvent) 
 }
 
 // ---- Gemini (Google GenAI SDK) ----
-async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal) {
+async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) => void, signal: AbortSignal, topic: Topic) {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
   const models = geminiModels();
   let mi = 0; // index of the model in use; moves down the list when Google reports one busy, over quota or missing
   const { client: mcpClient, tools: all } = await connect();
-  const offered = all.filter((t) => !EXCLUDED.gemini.has(t.name));
+  const offered = offeredTools(all, "gemini", topic);
   const offeredNames = new Set(offered.map((t) => t.name));
   const functionDeclarations = offered.map((t) => ({ name: t.name, description: t.description ?? "", parametersJsonSchema: t.inputSchema }));
   const contents: Content[] = [
@@ -183,10 +195,11 @@ async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const parts: Part[] = []; // the model's turn, kept as-is (thought signatures must be sent back unchanged)
     let finish: string | undefined, meta: any;
+    const timeout = AbortSignal.timeout(GEMINI_TIMEOUT_MS);
     try {
       const stream = await ai.models.generateContentStream({
         model: models[mi], contents,
-        config: { systemInstruction: system(), tools: [{ functionDeclarations }], abortSignal: signal },
+        config: { systemInstruction: system(topic), tools: [{ functionDeclarations }], abortSignal: AbortSignal.any([signal, timeout]) },
       });
       for await (const chunk of stream) {
         const cand = chunk.candidates?.[0];
@@ -199,9 +212,11 @@ async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) 
       }
     } catch (e) {
       // busy / over quota / missing before any output: retry this round on the next model in the list
-      if (e instanceof ApiError && [404, 429, 503].includes(e.status) && parts.length === 0 && mi < models.length - 1 && !signal.aborted) {
+      const timedOut = timeout.aborted && !signal.aborted;
+      if ((timedOut || (e instanceof ApiError && [404, 429, 503].includes(e.status))) && parts.length === 0 && mi < models.length - 1 && !signal.aborted) {
         mi++; round--; continue;
       }
+      if (timedOut) throw new GeminiTimeout();
       throw e;
     }
     usage.model = models[mi];
@@ -226,12 +241,15 @@ async function askGemini(question: string, history: Turn[], emit: (e: AskEvent) 
   emit({ type: "error", message: `Stopped after ${MAX_ROUNDS} rounds of lookups; try a more specific question.` });
 }
 
+class GeminiTimeout extends Error {}
+
 /** Friendly message for provider errors (keys, quotas). */
 export function askErrorMessage(e: unknown): string {
   console.error("[ask]", (e as any)?.message ?? e);
   if (e instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected: check ANTHROPIC_API_KEY in .env";
   if (e instanceof Anthropic.RateLimitError) return "Rate limited by the Anthropic API: try again in a moment";
   if (e instanceof Anthropic.APIError) return "Claude couldn't answer right now. Try again in a minute.";
+  if (e instanceof GeminiTimeout) return "Gemini didn't respond (the free tier is overloaded right now). Try again in a few minutes.";
   if (e instanceof ApiError) {
     if (e.status === 429) return "Gemini free-tier limit reached (per minute or per day; daily limits reset at midnight Pacific). Try again later.";
     if (e.status === 400 && /API key/i.test(e.message)) return "The Gemini API key was rejected: check GEMINI_API_KEY in .env";

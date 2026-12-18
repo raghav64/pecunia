@@ -15,7 +15,7 @@ import { allocation, history, positions, summary } from "./portfolio.js";
 import { bus, currentJob, startRefresh, type JobState } from "./jobs.js";
 import { benchmarks } from "./benchmarks.js";
 import { shadowList, shadowSeries, tradeData } from "./analysis.js";
-import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Turn } from "./ask.js";
+import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Topic, type Turn } from "./ask.js";
 import { stream as honoStream } from "hono/streaming";
 import { brokersStatus, connectLink, disconnect as disconnectBroker, syncBrokers } from "./brokers.js";
 import { TICKER, getStock, listStocks, rateQualitative, stockErrorMessage } from "./stocks.js";
@@ -118,9 +118,11 @@ app.delete("/api/plaid/items/:id", requireAppHeader, async (c) => {
   try { await removeItem(c.req.param("id")!); return c.json({ ok: true, sync: await syncSpending() }); } catch (e) { return fail(c, e); }
 });
 
-// Ask: questions about spending, answered by Claude with the pecunia MCP tools. Streams NDJSON AskEvents.
+// Ask: questions about spending (topic=spending) or investing (topic=portfolio), answered with the pecunia MCP tools.
+// Streams NDJSON AskEvents.
+const topicOf = (v: unknown): Topic => (v === "portfolio" ? "portfolio" : "spending");
 app.get("/api/ask/status", async (c) => {
-  const tools = await askTools().catch((e) => ({ error: String(e?.message ?? e) }));
+  const tools = await askTools(topicOf(c.req.query("topic"))).catch((e) => ({ error: String(e?.message ?? e) }));
   return c.json({ configured: askConfigured(), provider: provider(), model: askModel(), tools });
 });
 app.post("/api/ask", requireAppHeader, async (c) => {
@@ -137,7 +139,7 @@ app.post("/api/ask", requireAppHeader, async (c) => {
     s.onAbort(() => ctrl.abort());
     const emit = (e: AskEvent) => { void s.write(JSON.stringify(e) + "\n"); };
     try {
-      await ask(question, history, emit, ctrl.signal);
+      await ask(question, history, emit, ctrl.signal, topicOf(body.topic));
     } catch (e) {
       const message = askErrorMessage(e);
       if (!ctrl.signal.aborted) emit({ type: "error", message });
