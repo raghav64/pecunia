@@ -329,15 +329,17 @@ function PositionsTable() {
           className="w-48 rounded-full border border-line-strong bg-transparent px-3 py-1.5 text-xs outline-none placeholder:text-tx-3 focus:border-orange" />
       </div>
       <table className="w-full text-[13px]">
-        <thead>
-          <tr className="border-b border-line text-[11px] font-medium tracking-wide text-tx-3">
-            <th className="pb-2 text-left font-medium">SYMBOL</th>
-            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE"].map((h) => <th key={h} className="whitespace-nowrap pb-2 pl-5 text-right font-medium">{h}</th>)}
+        {/* header stays pinned to the top of the window while the page scrolls; a shadow stands in for the row border,
+            which doesn't travel with a sticky row in a collapsed-border table */}
+        <thead className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
+          <tr className="text-[11px] font-medium tracking-wide text-tx-3">
+            <th className="pb-2 pt-2 text-left font-medium">SYMBOL</th>
+            {["SHARES", ...(perBroker ? ["AVG PRICE"] : []), "PRICE", "TODAY", "VALUE"].map((h) => <th key={h} className="whitespace-nowrap pb-2 pt-2 pl-5 text-right font-medium">{h}</th>)}
             {([["weight", "% OF PORTFOLIO"], ["gain", "TOTAL RETURN"]] as const).map(([key, label]) => {
               const on = sort?.key === key;
               const Icon = !on ? ArrowUpDown : sort!.dir === "desc" ? ArrowDown : ArrowUp;
               return (
-                <th key={key} className="whitespace-nowrap pb-2 pl-5 text-right font-medium" aria-sort={on ? (sort!.dir === "desc" ? "descending" : "ascending") : "none"}>
+                <th key={key} className="whitespace-nowrap pb-2 pt-2 pl-5 text-right font-medium" aria-sort={on ? (sort!.dir === "desc" ? "descending" : "ascending") : "none"}>
                   <button onClick={() => cycle(key)} className={`inline-flex items-center gap-1 rounded tracking-wide hover:text-tx ${on ? "text-tx" : ""}`}
                     title={!on ? "Sort highest first" : sort!.dir === "desc" ? "Sort lowest first" : "Back to sorting by value"}>
                     {label} <Icon size={12} className={on ? "text-orange" : "opacity-60"} />
