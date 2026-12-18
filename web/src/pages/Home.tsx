@@ -356,7 +356,7 @@ function PositionsTable() {
               <td className="py-2.5">
                 <div className="flex items-center gap-3">
                   <span className="num grid size-8 place-items-center rounded-full bg-raised text-[11px] font-medium text-tx-2">{p.symbol.slice(0, 2)}</span>
-                  <div className="min-w-0"><div className="font-semibold">{p.symbol}</div><div className="max-w-[300px] truncate text-xs text-tx-2" title={`${p.name} · ${p.accounts.join(", ")}`}>{p.name}{multiAccount && <span className="text-tx-2"> · {p.accounts.length > 1 ? `${p.accounts.length} accounts` : p.accounts[0]}</span>}</div></div>
+                  <div className="min-w-0"><div className="font-semibold">{p.symbol}</div><div className="max-w-[120px] truncate text-xs text-tx-2" title={`${p.name} · ${p.accounts.join(", ")}`}>{p.name}{multiAccount && <span className="text-tx-2"> · {p.accounts.length > 1 ? `${p.accounts.length} accounts` : p.accounts[0]}</span>}</div></div>
                 </div>
               </td>
               <td className="num whitespace-nowrap pl-5 text-right text-tx-2">{p.qty.toFixed(3)}</td>
