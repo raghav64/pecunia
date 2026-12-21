@@ -286,12 +286,43 @@ ALIASES = {"google": ["GOOGL", "GOOG"], "alphabet": ["GOOGL", "GOOG"], "facebook
 
 
 def _names() -> dict[str, str]:
+    """Company names: config/instruments.json, then fund names from 401(k) entries ("contribution - VANG EXPLORER ADM"),
+    whose symbols are Fidelity's internal plan codes."""
     p = ROOT / "config" / "instruments.json"
-    return {k: v.get("name", k) for k, v in json.loads(p.read_text()).items()} if p.exists() else {}
+    out = {k: v.get("name", k) for k, v in json.loads(p.read_text()).items()} if p.exists() else {}
+    try:
+        for t in _load("broker_trades.json")["trades"]:
+            m = re.match(r"(?i)^(?:contribution|transferOut|exchangeIn|exchangeOut)\s*-\s*(.+)$", t["description"])
+            if t["symbol"] and t["symbol"] not in out and m:
+                out[t["symbol"]] = m.group(1).strip().title() + " (401(k) fund)"
+    except ToolError:
+        pass
+    return out
 
 
-def _trades() -> list[dict]:
-    return _load("analysis.json")["trades"]
+def _trades(account: str | None = None) -> list[dict]:
+    """Every buy and sell: Webull (from the portfolio rebuild) plus other brokers (SnapTrade, synced daily into
+    broker_trades.json). Dividend reinvestments, RSU vests, cash sweeps and deposits are not trades here."""
+    rows = [{**t, "account": "Webull", "retirement": False} for t in _load("analysis.json")["trades"]]
+    try:
+        for t in _load("broker_trades.json")["trades"]:
+            if t["kind"] in ("buy", "sell") and t["symbol"]:
+                buy = t["kind"] == "buy"
+                rows.append({"date": t["date"], "symbol": t["symbol"], "side": "BUY" if buy else "SELL", "qty": t["units"], "price": t["price"],
+                             "flow": t["amount"] if buy else -t["amount"], "account": t["account"], "retirement": t["retirement"]})
+    except ToolError:  # no other brokers linked
+        pass
+    if account:
+        a = account.strip().lower()
+        if a in ("retirement", "401k", "401(k)", "hsa", "ira"):
+            rows = [r for r in rows if r["retirement"] and (a == "retirement" or a.replace("(", "").replace(")", "") in r["account"].lower().replace("(", "").replace(")", "").replace("health savings account", "hsa"))]
+        elif a in ("brokerage", "taxable", "non-retirement"):
+            rows = [r for r in rows if not r["retirement"]]
+        else:
+            rows = [r for r in rows if a in r["account"].lower()]
+        if not rows:
+            raise ToolError(f"no trades for account '{account}'. Accounts: " + ", ".join(sorted({r['account'] for r in _trades()})) + "; or 'retirement' / 'brokerage'")
+    return rows
 
 
 def _symbols(text: str) -> list[str]:
@@ -341,14 +372,16 @@ def _summ(rows: list[dict]) -> dict:
 
 
 @server.tool(annotations=RO)
-def invested(symbol: str | None = None, start: str | None = None, end: str | None = None) -> dict:
+def invested(symbol: str | None = None, start: str | None = None, end: str | None = None, account: str | None = None) -> dict:
     """Money put into stocks over a period: dollars bought and sold, net invested, shares and average buy price.
     `symbol` is a ticker or company name ("GOOGL", "google", "apple"); omit it for every stock, broken down by symbol.
     `start`/`end` are YYYY-MM or YYYY-MM-DD (inclusive); start alone as a month means just that month; omit both for all time.
-    Covers the Webull account's trade history (portfolio_stats shows its first and last trade)."""
+    `account` narrows to one account ("webull", "robinhood", "401k", "hsa") or "retirement" / "brokerage"; omit it for all accounts.
+    Covers Webull and every broker linked through SnapTrade (Robinhood, Fidelity incl. 401(k)/HSA payroll purchases);
+    reinvested dividends and RSU vests aren't counted as money invested. Results include a per-account breakdown."""
     a, b = _window(start, end)
     syms = _symbols(symbol) if symbol else None
-    rows = [t for t in _trades() if a <= t["date"] <= b and (syms is None or t["symbol"] in syms)]
+    rows = [t for t in _trades(account) if a <= t["date"] <= b and (syms is None or t["symbol"] in syms)]
     out = {"period": {"from": a if a != "0000-01-01" else None, "to": b if b != "9999-12-31" else None}, "total": _summ(rows)}
     if syms:
         out["symbols"] = syms
@@ -356,31 +389,35 @@ def invested(symbol: str | None = None, start: str | None = None, end: str | Non
     for t in rows:
         by[t["symbol"]].append(t)
     names = _names()
+    acc: dict[str, list] = defaultdict(list)
+    for t in rows:
+        acc[t["account"]].append(t)
+    out["by_account"] = sorted(({"account": k, "retirement": v[0]["retirement"], **{f: _summ(v)[f] for f in ("bought", "sold", "net_invested", "buy_orders", "last")}} for k, v in acc.items()), key=lambda r: -r["bought"])
     out["by_symbol"] = sorted(({"symbol": k, "name": names.get(k, k), **_summ(v)} for k, v in by.items()), key=lambda r: -r["bought"])[:40]
     return out
 
 
 @server.tool(annotations=RO)
 def trades(symbol: str | None = None, side: Literal["BUY", "SELL"] | None = None, start: str | None = None,
-           end: str | None = None, limit: int = 50) -> dict:
-    """Individual filled orders (newest first): date, symbol, side, shares, price and dollar amount.
-    Same symbol/date rules as `invested`. Returns at most `limit` (max 200) plus the total count."""
+           end: str | None = None, limit: int = 50, account: str | None = None) -> dict:
+    """Individual filled orders (newest first): date, account, symbol, side, shares, price and dollar amount.
+    Same symbol/date/account rules as `invested`. Returns at most `limit` (max 200) plus the total count."""
     a, b = _window(start, end)
     syms = _symbols(symbol) if symbol else None
-    rows = [t for t in _trades() if a <= t["date"] <= b and (syms is None or t["symbol"] in syms) and (side is None or t["side"] == side)]
+    rows = [t for t in _trades(account) if a <= t["date"] <= b and (syms is None or t["symbol"] in syms) and (side is None or t["side"] == side)]
     rows.sort(key=lambda t: t["date"], reverse=True)
     return {"count": len(rows), "shown": min(len(rows), max(1, min(limit, 200))),
-            "trades": [{"date": t["date"], "symbol": t["symbol"], "side": t["side"], "shares": round(t["qty"], 5),
+            "trades": [{"date": t["date"], "account": t["account"], "symbol": t["symbol"], "side": t["side"], "shares": round(t["qty"], 5),
                         "price": r2(t["price"]), "amount": r2(abs(t["flow"]))} for t in rows[:max(1, min(limit, 200))]]}
 
 
 @server.tool(annotations=RO)
-def monthly_invested(months: int = 12, symbol: str | None = None) -> list[dict]:
-    """Per month for the last N months (max 60): dollars bought, sold and net invested, and number of orders.
-    With `symbol`, only that stock."""
+def monthly_invested(months: int = 12, symbol: str | None = None, account: str | None = None) -> list[dict]:
+    """Per month for the last N months (max 60): dollars bought, sold and net invested, and number of orders,
+    across all accounts. With `symbol`, only that stock; `account` as in `invested`."""
     syms = _symbols(symbol) if symbol else None
     by: dict[str, list] = defaultdict(list)
-    for t in _trades():
+    for t in _trades(account):
         if syms is None or t["symbol"] in syms:
             by[t["date"][:7]].append(t)
     keys = sorted(by)[-max(1, min(months, 60)):]
@@ -443,7 +480,7 @@ def portfolio_stats() -> dict:
 @server.tool(annotations=RO)
 def query_trades(sql: str) -> dict:
     """Escape hatch for questions the other tools can't answer: one read-only SQLite SELECT over
-    trades(date TEXT 'YYYY-MM-DD', month TEXT 'YYYY-MM', symbol, name, side 'BUY'|'SELL', shares REAL, price REAL, amount REAL dollars)
+    trades(date TEXT 'YYYY-MM-DD', month TEXT 'YYYY-MM', account TEXT, retirement INT 0/1, symbol, name, side 'BUY'|'SELL', shares REAL, price REAL, amount REAL dollars)
     and holdings(account, symbol, name, shares, avg_cost, last, value, unrealized_gain).
     Example: SELECT symbol, SUM(amount) FROM trades WHERE side='BUY' AND month>='2026-01' GROUP BY symbol ORDER BY 2 DESC.
     Returns at most 200 rows. Prefer invested / trades / monthly_invested / holdings when they fit."""
@@ -453,9 +490,9 @@ def query_trades(sql: str) -> dict:
         raise ToolError("only a single SELECT (or WITH … SELECT) statement is allowed")
     db = sqlite3.connect(":memory:")
     names = _names()
-    db.execute("create table trades(date text, month text, symbol text, name text, side text, shares real, price real, amount real)")
-    db.executemany("insert into trades values(?,?,?,?,?,?,?,?)",
-                   [(t["date"], t["date"][:7], t["symbol"], names.get(t["symbol"], t["symbol"]), t["side"], t["qty"], t["price"], abs(t["flow"])) for t in _trades()])
+    db.execute("create table trades(date text, month text, account text, retirement int, symbol text, name text, side text, shares real, price real, amount real)")
+    db.executemany("insert into trades values(?,?,?,?,?,?,?,?,?,?)",
+                   [(t["date"], t["date"][:7], t["account"], int(t["retirement"]), t["symbol"], names.get(t["symbol"], t["symbol"]), t["side"], t["qty"], t["price"], abs(t["flow"])) for t in _trades()])
     db.execute("create table holdings(account text, symbol text, name text, shares real, avg_cost real, last real, value real, unrealized_gain real)")
     db.executemany("insert into holdings values(?,?,?,?,?,?,?,?)",
                    [(h["account"], h["symbol"], h["name"], h["shares"], h["avg_cost"], h["last"], h["value"], h["unrealized_gain"]) for h in holdings()["positions"]])
@@ -473,7 +510,7 @@ def query_trades(sql: str) -> dict:
         cols = [c[0] for c in cur.description or []]
         rows = cur.fetchmany(201)
     except sqlite3.Error as e:
-        raise ToolError(f"SQL error: {e}. Tables: trades(date, month, symbol, name, side, shares, price, amount), holdings(account, symbol, name, shares, avg_cost, last, value, unrealized_gain)")
+        raise ToolError(f"SQL error: {e}. Tables: trades(date, month, account, retirement, symbol, name, side, shares, price, amount), holdings(account, symbol, name, shares, avg_cost, last, value, unrealized_gain)")
     finally:
         db.close()
     return {"columns": cols, "rows": [[round(v, 4) if isinstance(v, float) else v for v in r] for r in rows[:200]], "truncated": len(rows) > 200}

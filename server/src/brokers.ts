@@ -123,3 +123,96 @@ export async function disconnect(connectionId: string) {
   const snap = brokersSnapshot();
   if (snap) writeFileSync(SNAPSHOT(), JSON.stringify({ ...snap, accounts: snap.accounts.filter((a) => a.connectionId !== connectionId) }), { mode: 0o600 });
 }
+
+
+// ---------------------------------------------------------------- trade history (SnapTrade account activities)
+/**
+ * Buys, sells and other activity for every SnapTrade account, cached in data/broker_trades.json (git-ignored).
+ * The first sync pulls full history; later syncs re-read the last 10 days (brokers post late corrections) and
+ * merge by activity id. `kind` normalizes each broker's wording:
+ *   buy / sell      a purchase or sale you made (401(k) payroll purchases arrive as TRANSFER "contribution - fund")
+ *   reinvest        dividend reinvestment (not new money)
+ *   rsu             shares vested from an employer grant (no dollars invested)
+ *   sweep           automatic cash-sweep into/out of a money-market "core" fund (not a decision)
+ *   deposit / withdrawal / dividend / interest / other   cash movements, kept for reference
+ */
+export const TRADES_FILE = () => join(DATA, "broker_trades.json");
+export type BrokerTrade = {
+  id: string; accountId: string; account: string; institution: string; retirement: boolean; date: string;
+  type: string; kind: string; symbol: string | null; units: number; price: number; amount: number; description: string;
+};
+export type BrokerTrades = { syncedAt: string; accounts: { id: string; account: string; institution: string; retirement: boolean; count: number; first: string | null; last: string | null; error?: string }[]; trades: BrokerTrade[] };
+export const brokerTrades = () => readJson<BrokerTrades>(TRADES_FILE());
+export const tradesAge = () => (existsSync(TRADES_FILE()) ? Date.now() - statSync(TRADES_FILE()).mtimeMs : Infinity);
+
+const SWEEP = /CORE ACCOUNT|MONEY MARKET|SWEEP/i;
+const SWEEP_FUNDS = new Set(["FDRXX", "SPAXX", "FZFXX", "FCASH", "SPRXX", "VMFXX", "SWVXX"]);
+function kindOf(x: any): string {
+  const t = String(x.type ?? "").toUpperCase(), d = String(x.description ?? ""), sym = String(x.symbol?.symbol ?? "").toUpperCase();
+  const amt = num(x.amount) ?? 0, units = num(x.units) ?? 0;
+  if ((t === "BUY" || t === "SELL") && (SWEEP.test(d) || SWEEP_FUNDS.has(sym))) return "sweep";
+  if (t === "BUY") return amt === 0 && /RSU/i.test(d) ? "rsu" : "buy";
+  if (t === "SELL") return "sell";
+  if (t === "REI") return "reinvest";
+  if (t === "TRANSFER" && /^contribution\b/i.test(d) && units > 0) return "buy"; // 401(k) payroll purchase
+  if (t === "CONTRIBUTION" || t === "DEPOSIT") return "deposit";
+  if (t === "WITHDRAWAL") return "withdrawal";
+  if (t === "DIVIDEND") return "dividend";
+  if (t === "INTEREST") return "interest";
+  return "other";
+}
+
+async function activities(accountId: string, startDate: string, endDate: string) {
+  const out: any[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    let r: Awaited<ReturnType<ReturnType<typeof st>["accountInformation"]["getAccountActivities"]>> | undefined;
+    for (let attempt = 0; ; attempt++) { // brokers time out now and then on big histories: retry a page twice
+      try { r = await st().accountInformation.getAccountActivities({ accountId, startDate, endDate, offset, limit: 1000 } as any); break; }
+      catch (e) { if (attempt >= 2) throw e; await new Promise((ok) => setTimeout(ok, 5000 * (attempt + 1))); }
+    }
+    const page = r.data.data ?? [];
+    out.push(...page);
+    const total = r.data.pagination?.total ?? 0;
+    if (page.length === 0 || out.length >= total) return out;
+  }
+}
+
+/** Pull new activity for every SnapTrade account and merge it into broker_trades.json. One failing account keeps its old rows. */
+export async function syncBrokerTrades(): Promise<BrokerTrades> {
+  const prev = brokerTrades();
+  const { accounts } = await allAccounts();
+  const today = new Date().toISOString().slice(0, 10);
+  const byId = new Map((prev?.trades ?? []).map((t) => [t.id, t]));
+  const summary: BrokerTrades["accounts"] = [];
+  for (const a of accounts) {
+    const label = a.name && a.name.toLowerCase().startsWith(a.institution_name.toLowerCase()) ? a.name : `${a.institution_name} ${a.name ?? ""}`.trim();
+    const retirement = /401\(?k\)?|IRA\b|HSA|HEALTH SAVINGS|403\(?b\)?|ROTH/i.test(a.name ?? "");
+    const last = prev?.accounts.find((x) => x.id === a.id && !x.error)?.last;
+    const start = last ? new Date(Date.parse(last) - 10 * 86_400_000).toISOString().slice(0, 10) : "2015-01-01";
+    let error: string | undefined;
+    try {
+      for (const x of await activities(a.id, start, today)) {
+        if (!x.id) continue;
+        const date = String(x.trade_date ?? x.settlement_date ?? "").slice(0, 10);
+        if (!date) continue;
+        const units = Math.abs(num(x.units) ?? 0), price = num(x.price) ?? 0, kind = kindOf(x);
+        byId.set(`${a.id}:${x.id}`, {
+          id: `${a.id}:${x.id}`, accountId: a.id, account: label, institution: a.institution_name, retirement, date,
+          type: String(x.type ?? ""), kind, symbol: x.symbol?.symbol ? String(x.symbol.symbol).toUpperCase() : null,
+          units, price, amount: kind === "rsu" ? 0 : Math.abs(num(x.amount) ?? 0) || +(units * price).toFixed(2), // dollars, always positive
+          description: String(x.description ?? "").slice(0, 120),
+        });
+      }
+    } catch (e: any) {
+      error = "Couldn't read this account's history from the broker";
+      console.error(`[broker-trades] ${label}: ${e?.responseBody ? JSON.stringify(e.responseBody) : e?.message ?? e}`);
+    }
+    const mine = [...byId.values()].filter((t) => t.accountId === a.id).map((t) => t.date).sort();
+    summary.push({ id: a.id, account: label, institution: a.institution_name, retirement, count: mine.length, first: mine[0] ?? null, last: mine.at(-1) ?? null, ...(error ? { error } : {}) });
+  }
+  const live = new Set(accounts.map((a) => a.id)); // drop rows for disconnected accounts
+  const trades = [...byId.values()].filter((t) => live.has(t.accountId)).sort((x, y) => (x.date < y.date ? 1 : x.date > y.date ? -1 : 0));
+  const out = { syncedAt: new Date().toISOString(), accounts: summary, trades };
+  writeFileSync(TRADES_FILE(), JSON.stringify(out), { mode: 0o600 });
+  return out;
+}

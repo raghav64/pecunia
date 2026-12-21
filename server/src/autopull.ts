@@ -7,6 +7,8 @@
  * Also syncs card transactions from Plaid (cursor-based, only what changed): at startup when the last
  * sync is over 6 hours old, then every 6 hours. Plaid refreshes card data a few times a day, so more often
  * buys nothing. Needs connected cards and Plaid keys. Disable with PECUNIA_AUTO_CARDS=0.
+ *
+ * Other brokers (SnapTrade): positions as above, and trade history once a day (data/broker_trades.json).
  */
 import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
@@ -14,7 +16,7 @@ import { join } from "node:path";
 import { DATA, ROOT, UV } from "./config.js";
 import { currentJob } from "./jobs.js";
 import { configured as plaidConfigured, loadItems, syncSpending } from "./plaid.js";
-import { brokersConfigured, snapshotAge as brokersAge, syncBrokers } from "./brokers.js";
+import { brokersConfigured, snapshotAge as brokersAge, syncBrokers, brokerTrades, syncBrokerTrades, tradesAge } from "./brokers.js";
 
 const SNAP = join(DATA, "positions_snapshot.json");
 const EVERY = 15 * 60_000, STALE = 60 * 60_000;
@@ -75,7 +77,23 @@ function startAutoBrokers() {
     .catch((e) => console.log(`[brokers] ${why}: FAILED ${String(e?.message ?? e).slice(0, 160)}`));
   if (brokersAge() > STALE) void run("startup");
   setInterval(() => { if (marketHours() && brokersAge() > EVERY - 60_000) void run("market hours"); }, 60_000).unref();
+
+  // trade history: once a day (at startup when the last pull is over 20h old, then checked hourly)
+  let busy = false;
+  const runTrades = (why: string) => {
+    if (busy) return;
+    busy = true;
+    syncBrokerTrades()
+      .then((t) => console.log(`[broker-trades] ${why}: ${t.trades.length} activities across ${t.accounts.length} account(s)${t.accounts.some((a) => a.error) ? " (some failed)" : ""}`))
+      .catch((e) => console.log(`[broker-trades] ${why}: FAILED ${String(e?.message ?? e).slice(0, 160)}`))
+      .finally(() => { busy = false; });
+  };
+  // an account that failed is retried after an hour instead of a day
+  const due = () => tradesAge() > DAILY || (tradesAge() > 60 * 60_000 && !!brokerTrades()?.accounts.some((a) => a.error));
+  if (due()) runTrades("startup");
+  setInterval(() => { if (due()) runTrades(tradesAge() > DAILY ? "daily" : "retry failed account"); }, 60 * 60_000).unref();
 }
+const DAILY = 20 * 60 * 60_000;
 
 export function startAutoPull() {
   startAutoCards();
