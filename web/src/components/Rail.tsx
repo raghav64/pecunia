@@ -26,11 +26,20 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
   const [refresh, setRefresh] = useState(false);
   const loc = useLocation();
   const ref = useRef<HTMLDivElement>(null);
+  const refreshBtn = useRef<HTMLDivElement>(null);
+  const refreshPanel = useRef<HTMLDivElement>(null);
   useEffect(() => setMenu(false), [loc.pathname]);
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
+    const close = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t)) setMenu(false);
+      // the refresh panel closes on any click outside it (its own button toggles it instead)
+      if (!refreshPanel.current?.contains(t) && !refreshBtn.current?.contains(t)) setRefresh(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setMenu(false); setRefresh(false); } };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); };
   }, []);
 
   return (
@@ -55,7 +64,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
         </div>
       ))}
       <div className="flex-1" />
-      {!STATIC && <RailButton label="Refresh data" active={refresh} onClick={() => setRefresh((r) => !r)}><RefreshCw size={20} /></RailButton>}
+      {!STATIC && <div ref={refreshBtn} className="contents"><RailButton label="Refresh data" active={refresh} onClick={() => setRefresh((r) => !r)}><RefreshCw size={20} /></RailButton></div>}
       <RailButton label={theme.dark ? "Light theme" : "Dark theme"} onClick={theme.toggle}>
         {theme.dark ? <Sun size={20} /> : <Moon size={20} />}
       </RailButton>
@@ -83,7 +92,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
           ))}
         </div>
       )}
-      {!STATIC && <RefreshPanel open={refresh} onClose={() => setRefresh(false)} />}
+      {!STATIC && <div ref={refreshPanel} className="contents"><RefreshPanel open={refresh} onClose={() => setRefresh(false)} /></div>}
     </aside>
   );
 }
