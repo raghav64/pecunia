@@ -77,22 +77,19 @@ function lumpOrDca(idx: (number | null)[], dates: string[], si: number, ei: numb
   return inv ? { inv, val: u * (idx[ei] as number) } : null;
 }
 
-export default function Sectors() {
+/** "Re-orient" view of the Timing & sectors page. */
+export function SectorsView() {
   const sx = useQuery({ queryKey: ["sectors"], queryFn: () => api<SectorsT>("/api/analysis/sectors"), staleTime: 5 * 60_000 });
   const base = useBase();
   const tickers = useMemo(() => Object.keys(sx.data?.rows ?? {}).concat("SPY").join(","), [sx.data]);
   const series = useQuery({ queryKey: ["series", tickers], queryFn: () => api<Series>(`/api/shadows/series?symbols=${tickers}`), enabled: !!sx.data, staleTime: 5 * 60_000 });
   const ready = sx.data && base.data && series.data;
   return (
-    <div className="mx-auto max-w-[1320px] space-y-5 px-12 pb-12 pt-9">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Re-orient: would other sectors have helped?</h1>
-        <p className="mt-1 text-[13px] text-tx-2">Every number uses your real deposit dates. Pick the date to measure at: results look very different at a market peak than after a sell-off.</p>
-      </header>
+    <>
       {(sx.error || base.error) && <div className="card p-5 text-[13px] text-neg">{((sx.error || base.error) as Error).message}</div>}
       {!ready && !sx.error && <Skeleton className="h-[700px]" />}
       {ready && <Body sx={sx.data!} base={base.data!} S={series.data!} />}
-    </div>
+    </>
   );
 }
 

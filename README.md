@@ -10,7 +10,7 @@ Pecunia pulls your real trade history from Webull (read-only), rebuilds your por
 
 It also pulls every credit card (Amex, Capital One, Citi…) through Plaid and breaks your spending down by month, category and merchant, with subscriptions and unusual charges found automatically.
 
-**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the React app with every page (home, Webull vs the market, dip buying, re-orient, spending) built from a real account. It's a static snapshot: live quotes, Refresh and analyzing tickers outside the 50 precomputed ones need the local server (`npm run dev`). The Spending tab in the demo uses made-up sample cards and transactions. The classic single-page report is at [/pecunia/v1/](https://raghav64.github.io/pecunia/v1/).
+**[▶ Live demo](https://raghav64.github.io/pecunia/)**: the React app with every page (home, Webull vs the market, timing & sectors, spending) built from a real account. It's a static snapshot: live quotes, Refresh and analyzing tickers outside the 50 precomputed ones need the local server (`npm run dev`). The Spending tab in the demo uses made-up sample cards and transactions. The classic single-page report is at [/pecunia/v1/](https://raghav64.github.io/pecunia/v1/).
 
 ![Home](docs/screens/report-home.png)
 
@@ -34,8 +34,8 @@ Pecunia uses three measures that do work:
 | **Portfolio** | Live value across every connected brokerage (Webull, plus Robinhood, Fidelity, Schwab and others through SnapTrade, read-only), markets and watchlist, positions marked to live prices with their account, sector allocation |
 | **Webull vs the market** | Your trades replayed dollar-for-dollar in the S&P 500, Nasdaq-100 or any ticker (run live via the local server): who's ahead over time, TWR by period, calendar years, drawdowns, which month's money did best, and a leaderboard |
 | **Stock score** | Rate any US-listed ticker on *theme + quality + a fair price*: revenue growth, gross margin, profitability & cash flow, balance sheet, valuation (P/E, PEG or P/S by stage, vs the stock's own range) and dilution, scored 1–5 from SEC filings; theme and moat rated 1–5 by Gemini. Your weights turn them into a 0–100 score, with per-category overrides, risk flags and a leaderboard |
-| **Dip buying** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
-| **Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
+| **Timing & sectors: Buying the dips** | Best months for new money, every ≥5% sell-off with the news behind it, and how much buying the dip added (timing edge vs the 3-month average price) |
+| **Timing & sectors: Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
 | **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, drill-down into any category, top merchants, subscriptions with price-change alerts, unusual charges, filterable transactions |
 | **Spending trends** | Category × month heatmap, a small chart per category, year over year, day of the week, which card you use for what, and merchant movers |
 

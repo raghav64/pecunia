@@ -21,19 +21,16 @@ const retFill = (r: number) => {
 };
 const SORTS = [["ret", "By return"], ["gain", "By $ gain"], ["edge", "By timing edge"], ["m", "By date"]] as const;
 
-export default function Dips() {
+/** "Buying the dips" view of the Timing & sectors page. */
+export function DipsView() {
   const { data, error } = useQuery({ queryKey: ["dips"], queryFn: () => api<Dips>("/api/analysis/dips"), staleTime: 5 * 60_000 });
   const base = useBase();
   return (
-    <div className="mx-auto max-w-[1320px] space-y-5 px-12 pb-12 pt-9">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Buying the dips</h1>
-        <p className="mt-1 text-[13px] text-tx-2">Which months' dollars did best, what the market was doing when you bought, and whether buying during sell-offs paid off.</p>
-      </header>
+    <>
       {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
       {!data && !error && <Skeleton className="h-[700px]" />}
       {data && <Body d={data} gainYou={base.data?.stats.gain} />}
-    </div>
+    </>
   );
 }
 

@@ -281,8 +281,7 @@ function PortfolioGlance() {
         <GoDeeper items={[
           ["/portfolio", "Portfolio", "Live value, watchlist, positions and allocation"],
           ["/analysis/compare", "Webull vs the market", "Your trades replayed in the S&P 500, Nasdaq or any ticker"],
-          ["/analysis/dips", "Dip buying", "Your best months and the news behind each sell-off"],
-          ["/analysis/sectors", "Re-orient", "Sector picks, a $X calculator and a mix builder"],
+          ["/analysis/dips", "Timing & sectors", "Buying the dips, sector picks, a $X calculator and a mix builder"],
         ]} />
       </Panel>
     </Glance>

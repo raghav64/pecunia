@@ -33,7 +33,7 @@ Tagline: **"Where your money goes. How it grows."**
 
 ## Capabilities and Constraints
 
-- Pages today: Home (live value, markets/watchlist, positions, allocation, lead vs S&P), Webull vs the market (S&P 500, Nasdaq or any ticker; month cohorts; leaderboard), Dip buying, Re-orient (sector picks, $X calculator, mix builder), Spending (monthly view, category drill-down, subscriptions, unusual charges, transactions, Ask), Spending trends (category heatmap, year over year, weekdays, cards, merchant movers).
+- Pages today: Home (live value, markets/watchlist, positions, allocation, lead vs S&P), Webull vs the market (S&P 500, Nasdaq or any ticker; month cohorts; leaderboard), Timing & sectors (Buying the dips; Re-orient: sector picks, $X calculator, mix builder), Spending (monthly view, category drill-down, subscriptions, unusual charges, transactions, Ask), Spending trends (category heatmap, year over year, weekdays, cards, merchant movers).
 - Planned: a generic landing home that summarizes both money halves (portfolio overview, this month's card spending, top-level charts) with drill-downs in the existing pages; a public landing page for the demo; first-run setup for self-hosters.
 - Constraints: read-only access to every financial account (no trading, no money movement); secrets only in a git-ignored `.env`; anything published is scaled or synthetic; some card issuers share only ~90 days of history, which every comparison must disclose.
 - Terminology in use: "shadow" (same dollars into another ticker), "lead" / "who's ahead", "time-weighted (TWR)", "money-weighted (IRR)", "net invested", "vs usual" (vs the 6 months before), "lookups" (chat tool calls).
