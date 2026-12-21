@@ -1,46 +1,13 @@
-import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+/** Sections of the "Webull vs the market" page that are always measured against the S&P 500. */
+import { useState } from "react";
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { useBase, type BasePayload, type Cohort } from "../lib/api";
+import type { BasePayload, Cohort } from "../lib/api";
 import { money, pct, tone } from "../lib/format";
-import { Section, Segmented, Skeleton, axisTick } from "../components/ui";
-import ShadowView from "../components/ShadowView";
+import { Section, Segmented, Skeleton, axisTick } from "./ui";
 
 type Payload = BasePayload;
-const BENCH = [["SPY", "S&P 500"], ["QQQ", "Nasdaq-100"]] as const;
 
-export default function Benchmarks() {
-  const [params, setParams] = useSearchParams();
-  const t = (params.get("vs") === "QQQ" ? "QQQ" : "SPY") as "SPY" | "QQQ";
-  const { data, error } = useBase();
-  const bench = useMemo(() => {
-    if (!data) return null;
-    const b = t === "SPY" ? data.spy : data.qqq;
-    return {
-      ...b, label: t === "SPY" ? "the S&P 500" : "the Nasdaq-100",
-      vals: data.series.map((r) => (t === "SPY" ? r.spyVal : r.qqqVal)),
-      idx: data.series.map((r) => (t === "SPY" ? r.spy : r.qqq)),
-    };
-  }, [data, t]);
-  return (
-    <div className="mx-auto max-w-[1320px] space-y-5 px-12 pb-12 pt-9">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Webull vs the market</h1>
-          <p className="mt-1 text-[13px] text-tx-2">Your Webull trades replayed in an index fund: same dollars, same days.</p>
-        </div>
-        <Segmented value={t} options={BENCH} onChange={(v) => setParams(v === "SPY" ? {} : { vs: v })} />
-      </header>
-      {error && <div className="card p-5 text-[13px] text-neg">{(error as Error).message}</div>}
-      {!data && !error && <Skeleton className="h-[640px]" />}
-      {data && bench && <ShadowView base={data} b={bench} />}
-      {data && data.cohorts?.length > 0 && <Cohorts rows={data.cohorts} />}
-      {data && <Why data={data} />}
-    </div>
-  );
-}
-
-function Why({ data }: { data: Payload }) {
+export function Why({ data }: { data: Payload }) {
   const w = data.why, S = data.stats;
   let cum = 0;
   const q = w.quarters.map((x) => ({ ...x, cum: ((cum += x.amount) / w.totalBought) * 100 }));
@@ -100,7 +67,7 @@ type SortKey = "m" | "invested" | "ret" | "irr" | "edge";
 const SORTS: readonly (readonly [SortKey, string])[] = [["m", "Month"], ["edge", "vs S&P"], ["irr", "Annualized"], ["ret", "Return"], ["invested", "Invested"]];
 
 /** Each month's buys followed to today: which month's money did best, on its own and against the same dollars in the S&P 500. */
-function Cohorts({ rows }: { rows: Cohort[] }) {
+export function Cohorts({ rows }: { rows: Cohort[] }) {
   const [sort, setSort] = useState<SortKey>("m");
   const all = rows.map((r) => ({ ...r, edge: r.ret - r.spyRet, label: mlabel(r.m), long: r.years >= MIN_YEARS }));
   const val = (r: (typeof all)[number], k: SortKey) => (k === "m" ? r.m : k === "irr" ? (r.long && r.irr != null ? r.irr : -Infinity) : r[k]);

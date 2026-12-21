@@ -1,9 +1,8 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import Rail from "./components/Rail";
 import Home from "./pages/Home";
 import Landing from "./pages/Landing";
 import MotionLab from "./pages/MotionLab";
-import Benchmarks from "./pages/Benchmarks";
 import Compare from "./pages/Compare";
 import Dips from "./pages/Dips";
 import Sectors from "./pages/Sectors";
@@ -14,8 +13,7 @@ import { useTheme } from "./lib/theme";
 import { STATIC } from "./lib/api";
 
 export const ANALYSES = [
-  { slug: "benchmarks", group: "invest", title: "S&P 500 / Nasdaq", desc: "Same dollars, same dates", page: Benchmarks },
-  { slug: "compare", group: "invest", title: "Compare any ticker", desc: "Shadow your deposits into any stock", page: Compare },
+  { slug: "compare", group: "invest", title: "Webull vs the market", desc: "Your trades replayed in the S&P 500, Nasdaq or any ticker", page: Compare },
   { slug: "stock-score", group: "invest", title: "Stock score", desc: "Rate any ticker: theme + quality + fair price", page: StockScore },
   { slug: "dips", group: "invest", title: "Dip buying", desc: "Best months & the news behind each sell-off", page: Dips },
   { slug: "sectors", group: "invest", title: "Re-orient", desc: "Sector picks, $X calculator, mix builder", page: Sectors },
@@ -40,9 +38,16 @@ export default function App() {
           <Route path="/portfolio" element={<Home />} />
           {import.meta.env.DEV && <Route path="/lab/motion" element={<MotionLab />} />}
           {ANALYSES.map(({ slug, page: Page }) => <Route key={slug} path={`/analysis/${slug}`} element={<Page />} />)}
+          <Route path="/analysis/benchmarks" element={<BenchmarksRedirect />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>
   );
+}
+
+/** The old S&P 500 / Nasdaq page now lives inside Webull vs the market (?vs=QQQ keeps working). */
+function BenchmarksRedirect() {
+  const [p] = useSearchParams();
+  return <Navigate to={p.get("vs") === "QQQ" ? "/analysis/compare?t=QQQ" : "/analysis/compare"} replace />;
 }

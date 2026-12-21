@@ -280,8 +280,7 @@ function PortfolioGlance() {
       <Panel title="Go deeper">
         <GoDeeper items={[
           ["/portfolio", "Portfolio", "Live value, watchlist, positions and allocation"],
-          ["/analysis/benchmarks", "S&P 500 / Nasdaq", "Same dollars, same dates: who's ahead over time"],
-          ["/analysis/compare", "Compare any ticker", "Replay your deposits into any stock or fund"],
+          ["/analysis/compare", "Webull vs the market", "Your trades replayed in the S&P 500, Nasdaq or any ticker"],
           ["/analysis/dips", "Dip buying", "Your best months and the news behind each sell-off"],
           ["/analysis/sectors", "Re-orient", "Sector picks, a $X calculator and a mix builder"],
         ]} />

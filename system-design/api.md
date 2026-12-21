@@ -94,7 +94,7 @@ When `status` becomes `done`, reload the page to get the new embedded data. On `
 | `GET /api/portfolio/history?range=1W\|1M\|3M\|YTD\|1Y\|ALL` | `[{d, value, invested, spy, qqq}]` for the main chart | until refresh |
 | `GET /api/quotes?symbols=SPY,QQQ,AAPL` | `[{symbol, name, price, prevClose, changePct, spark:[…]}]` (5-minute intraday) | 30–60 s |
 | `GET /api/stream` | SSE: `event: portfolio` (summary) and `event: quotes` (SPY, QQQ, watchlist) every `refreshSeconds` | push |
-| `GET /api/benchmarks` | Payload for the S&P 500 / Nasdaq page: `{end, stats, spy, qqq, series:[{d, v, inv, twr, spy, qqq, spyVal, qqqVal}], monthly, why:{brokerSimpleReturn, avgAgeMonths, lastYear, last6m, firstYear, quarters[]}}` | file mtime |
+| `GET /api/benchmarks` | Base payload for the Webull vs the market page: `{end, stats, spy, qqq, series:[{d, v, inv, twr, spy, qqq, spyVal, qqqVal}], monthly, cohorts, why:{brokerSimpleReturn, avgAgeMonths, lastYear, last6m, firstYear, quarters[]}}` | file mtime |
 | `GET /api/shadows` | Every saved shadow without its daily arrays (Compare chips + leaderboard), sorted by value | disk |
 | `GET /api/shadows/series?symbols=XLV,XLP,…` | `{T: {vals[], idx[]}}` aligned to the portfolio's days (Re-orient calculator + mix builder); max 80 symbols | disk |
 | `GET /api/analysis/benchmarks` · `/dips` · `/sectors` · `/spending` | Contents of `analysis.json` · `dips.json` · `sectors.json` · `spending.json` (404 until built) | file mtime |
