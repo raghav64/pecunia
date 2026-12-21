@@ -8,15 +8,17 @@ import type { useTheme } from "../lib/theme";
 
 const ICONS: Record<string, LucideIcon> = { compare: ChartLine, "stock-score": Gauge, dips: TrendingDown, sectors: Compass, spending: CreditCard, "spending-trends": ChartColumn };
 
+// One row of the rail: the icon sits in a fixed 44px square (so it never moves), and the
+// label beside it fades in when the rail expands on hover.
 function RailButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick?: () => void; children: React.ReactNode }) {
   return (
     <button
       onClick={onClick}
-      title={label}
-      aria-label={label}
-      className={`grid size-11 place-items-center rounded-xl transition-colors ${active ? "bg-raised text-tx" : "text-tx-2 hover:bg-raised/60 hover:text-tx"}`}
+      aria-pressed={onClick ? active : undefined}
+      className={`flex h-11 w-full items-center overflow-hidden rounded-xl text-left transition-colors ${active ? "bg-raised/80 text-tx" : "text-tx-2 hover:bg-raised/50 hover:text-tx"}`}
     >
-      {children}
+      <span className="grid size-11 flex-none place-items-center">{children}</span>
+      <span className="rail-label whitespace-nowrap pr-3 text-[13px] font-medium">{label}</span>
     </button>
   );
 }
@@ -43,15 +45,25 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
   }, []);
 
   return (
-    <aside ref={ref} className="sticky top-0 z-30 flex h-screen w-[72px] flex-none flex-col items-center gap-1.5 border-r border-line bg-rail py-5">
-      <NavLink to="/" title="Pecunia" className="mb-3">
-        <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="pecunia" className="size-9 rounded-lg" />
+    <aside className="sticky top-0 z-30 h-screen w-[72px] flex-none">
+     {/* The panel is wider than the 72px slot when expanded and floats over the page,
+         so hovering it never reflows the content. Popovers live inside it so the rail
+         stays open while you use them. */}
+     <nav ref={ref} aria-label="Main" className="rail absolute inset-y-0 left-0 flex flex-col gap-1.5 border-r border-line px-[14px] py-5">
+      <NavLink to="/" className="mb-3 flex h-11 items-center overflow-hidden rounded-xl">
+        <span className="grid size-11 flex-none place-items-center">
+          <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="size-9 rounded-lg" />
+        </span>
+        <span className="rail-label whitespace-nowrap pl-1 text-[17px] font-semibold tracking-tight text-tx">Pecunia</span>
       </NavLink>
       <NavLink to="/" end>{({ isActive }) => <RailButton label="Home" active={isActive}><House size={20} /></RailButton>}</NavLink>
       <RailButton label="Analysis menu" active={menu} onClick={() => setMenu((m) => !m)}><Menu size={20} /></RailButton>
       {(["invest", "spend"] as const).map((g) => (
-        <div key={g} className="flex flex-col items-center gap-1.5">
-          <div className="my-1 h-px w-7 bg-line" aria-hidden />
+        <div key={g} className="flex flex-col gap-1.5">
+          <div className="relative my-1 flex h-px items-center" aria-hidden>
+            <div className="rail-rule h-px bg-line" />
+            <span className="rail-label pointer-events-none absolute left-2.5 whitespace-nowrap text-[10.5px] font-semibold uppercase tracking-wider text-tx-3">{g === "invest" ? "Invest" : "Spend"}</span>
+          </div>
           {g === "invest" && <NavLink to="/portfolio">{({ isActive }) => <RailButton label="Portfolio" active={isActive}><BriefcaseBusiness size={20} /></RailButton>}</NavLink>}
           {ANALYSES.filter((a) => a.group === g).map((a) => {
             const Icon = ICONS[a.slug];
@@ -70,7 +82,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
       </RailButton>
 
       {(
-        <div className="pop absolute left-[84px] top-24 w-[340px] origin-top-left rounded-2xl border border-line-strong bg-card p-2 shadow-2xl shadow-black/30"
+        <div className="pop absolute left-[calc(100%+12px)] top-24 w-[340px] origin-top-left rounded-2xl border border-line-strong bg-card p-2 shadow-2xl shadow-black/30"
           data-open={menu} aria-hidden={!menu} inert={!menu}>
           {(["invest", "spend"] as const).map((g) => (
             <div key={g}>
@@ -93,6 +105,7 @@ export default function Rail({ theme }: { theme: ReturnType<typeof useTheme> }) 
         </div>
       )}
       {!STATIC && <div ref={refreshPanel} className="contents"><RefreshPanel open={refresh} onClose={() => setRefresh(false)} /></div>}
+     </nav>
     </aside>
   );
 }

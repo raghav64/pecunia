@@ -46,7 +46,7 @@ export default function RefreshPanel({ open, onClose }: { open: boolean; onClose
   const secs = job ? Math.round(((job.finished ?? Date.now()) - job.started) / 1000) : 0;
 
   return (
-    <div className="pop absolute bottom-16 left-[84px] w-[380px] origin-bottom-left rounded-2xl border border-line-strong bg-card p-4 text-[13px] shadow-2xl shadow-black/30"
+    <div className="pop absolute bottom-16 left-[calc(100%+12px)] w-[380px] origin-bottom-left rounded-2xl border border-line-strong bg-card p-4 text-[13px] shadow-2xl shadow-black/30"
       data-open={open} aria-hidden={!open} inert={!open} style={{ ["--pop-open" as string]: "200ms", ["--pop-close" as string]: "150ms" }}>
       <div className="mb-2 flex items-center justify-between">
         <h4 className="font-semibold">{!job ? "Refresh data" : job.status === "running" ? `Refreshing… ${secs}s` : job.status === "done" ? `✓ Updated in ${secs}s` : "Refresh failed"}</h4>
