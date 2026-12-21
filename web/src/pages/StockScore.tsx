@@ -5,6 +5,7 @@ import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { LoaderCircle, RefreshCw, RotateCcw, Sparkles, TriangleAlert } from "lucide-react";
 import { STATIC, api } from "../lib/api";
 import { Section, Skeleton, axisTick } from "../components/ui";
+import PriceSignal, { type Signal } from "../components/PriceSignal";
 
 type Cat = { key: string; name: string; score: number | null; reason: string; metrics?: Record<string, string | number | null> };
 type Qual = { theme: { name: string; score: number; reason: string }; moat: { score: number; reason: string }; risks: string[]; model: string; grounded: boolean; built: string };
@@ -13,6 +14,7 @@ type Stock = {
   estimates: string; categories: Cat[]; flags: string[]; risk: { volatility: number | null; fromHigh: number | null; marketCap: number | null };
   series?: { revenue: { end: string; val: number }[]; grossMargin: { end: string; val: number }[]; fcfMargin: { end: string; val: number }[] };
   qualitative: Qual | null;
+  signal?: Signal | null;
 };
 
 // Framework from "theme + quality + fair price"; weights are editable and kept in this browser.
@@ -27,8 +29,10 @@ const CATS = [
   { key: "dilution", name: "Dilution", pillar: "Fair price" },
 ] as const;
 type Key = (typeof CATS)[number]["key"];
-const DEFAULT_WEIGHTS: Record<Key, number> = { theme: 10, growth: 20, margin: 15, profit: 10, balance: 10, moat: 10, valuation: 15, dilution: 10 };
-const WKEY = "pecunia-stock-weights", OKEY = "pecunia-stock-overrides";
+// Defaults lean on what the research supports best: profitability/cash flow, valuation and net share issuance
+// (Novy-Marx 2013; Fama-French 2015; Pontiff-Woodgate 2008). Theme is the least testable, so it carries the least.
+const DEFAULT_WEIGHTS: Record<Key, number> = { theme: 5, growth: 15, margin: 10, profit: 15, balance: 10, moat: 10, valuation: 20, dilution: 15 };
+const WKEY = "pecunia-stock-weights-v2", OKEY = "pecunia-stock-overrides";
 const load = <T,>(k: string, d: T): T => { try { return { ...d, ...JSON.parse(localStorage.getItem(k) ?? "{}") }; } catch { return d; } };
 const TICKER = /^[A-Z][A-Z0-9.\-]{0,9}$/;
 
@@ -201,6 +205,12 @@ function Detail({ t, weights, overrides, setOverrides, onChange }: {
         </table>
         {s.qualitative && <p className="mt-3 text-[11px] text-tx-3">Theme and Moat by {s.qualitative.model} on {s.qualitative.built.slice(0, 10)}{s.qualitative.grounded ? ", with web search" : ", from the model's own knowledge"}.</p>}
       </Section>
+
+      {s.signal && (() => {
+        // quality = every category except valuation (valuation is priced separately at each price in the signal)
+        const q = aggregate({ ...r, valuation: { ...r.valuation, score: null } }, weights).score;
+        return <PriceSignal s={s.signal} quality={q} valOverride={r.valuation.overridden ? r.valuation.score : null} />;
+      })()}
 
       <div className="grid grid-cols-3 gap-5">
         <MiniChart title="Quarterly revenue" data={s.series?.revenue ?? []} kind="bar" fmt={(v) => usd(v)} />

@@ -23,6 +23,9 @@ import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import stock_signal  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PECUNIA_DATA", ROOT / "data"))
 OUT = DATA / "stock"
@@ -75,25 +78,40 @@ def find_cik(ticker: str) -> tuple[str, str]:
     raise SystemExit(f"{ticker}: not found in SEC filings (only US-listed companies that file 10-K/10-Q are supported)")
 
 
-def yahoo_prices(ticker: str) -> list[tuple[str, float]]:
+def yahoo_bars(ticker: str) -> list[dict]:
+    """5 years of daily bars {d, o, h, l, c, v} (split-adjusted), oldest first."""
     sym = ticker.replace(".", "-")
     j = json.loads(get(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=5y&interval=1d", BROWSER_UA))
     r = j["chart"]["result"][0]
-    closes = r["indicators"]["quote"][0]["close"]
-    return [(datetime.fromtimestamp(ts, timezone.utc).date().isoformat(), c) for ts, c in zip(r["timestamp"], closes) if c]
+    q = r["indicators"]["quote"][0]
+    return [{"d": datetime.fromtimestamp(ts, timezone.utc).date().isoformat(), "o": o, "h": h, "l": l, "c": c, "v": v}
+            for ts, o, h, l, c, v in zip(r["timestamp"], q["open"], q["high"], q["low"], q["close"], q["volume"]) if c and h and l]
+
+
+def yahoo_session():
+    """Cookie + crumb for Yahoo's unofficial quote/option endpoints."""
+    import http.cookiejar
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    op.addheaders = [("User-Agent", BROWSER_UA)]
+    try:
+        op.open("https://fc.yahoo.com", timeout=10)
+    except Exception:
+        pass  # sets the cookie even on a 404
+    return op, op.open("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10).read().decode()
+
+
+def yahoo_options(ticker: str, price: float) -> dict:
+    try:
+        op, crumb = yahoo_session()
+        return stock_signal.options(op, crumb, ticker, price)
+    except Exception as e:
+        return {"error": f"{type(e).__name__}: {getattr(e, 'code', '') or e}"[:120]}
 
 
 def yahoo_estimates(ticker: str) -> dict:
     """Forward P/E etc. from Yahoo's quoteSummary (unofficial; often rate-limited). Best effort: {} on failure."""
-    import http.cookiejar
     try:
-        op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        op.addheaders = [("User-Agent", BROWSER_UA)]
-        try:
-            op.open("https://fc.yahoo.com", timeout=10)
-        except Exception:
-            pass  # sets the cookie even on a 404
-        crumb = op.open("https://query1.finance.yahoo.com/v1/test/getcrumb", timeout=10).read().decode()
+        op, crumb = yahoo_session()
         u = (f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{ticker.replace('.', '-')}"
              f"?modules=summaryDetail,defaultKeyStatistics,assetProfile&crumb={urllib.parse.quote(crumb)}")
         j = json.load(op.open(u, timeout=10))["quoteSummary"]["result"][0]
@@ -216,9 +234,9 @@ usd = lambda x: None if x is None else (f"${x / 1e9:.2f}B" if abs(x) >= 1e9 else
 def score(ticker: str) -> dict:
     cik, name = find_cik(ticker)
     facts = cached(RAW / f"{cik}.json", lambda: json.loads(get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{int(cik):010d}.json", SEC_UA)))["facts"]
-    prices = cached(RAW / f"{ticker}.prices.json", lambda: yahoo_prices(ticker), 6 * 3600)
+    bars = cached(RAW / f"{ticker}.bars.json", lambda: yahoo_bars(ticker), 6 * 3600)
     est = cached(RAW / f"{ticker}.est.json", lambda: yahoo_estimates(ticker), 24 * 3600)
-    price_series = [(d, p) for d, p in prices]
+    price_series = [(b["d"], b["c"]) for b in bars]
     last_day, price = price_series[-1]
 
     q = {k: quarterly(facts, v) for k, v in CONCEPTS.items()}
@@ -359,30 +377,39 @@ def score(ticker: str) -> dict:
     pct_rank = (sum(1 for h in hist if h <= ps) / len(hist)) if ps and len(hist) >= 4 else None
     pe = mcap / ni if mcap and ni and ni > 0 else None
     fpe = est.get("forward_pe")
+    # earnings growth for PEG: operating income (net income swings with one-off gains, e.g. equity stakes), capped at 50%
+    oi_now, oi1 = T("op_income"), at(ttm["op_income"], ago(end, 1), 20)
     ni1 = at(ttm["net_income"], ago(end, 1), 20)
-    eg = ni / ni1 - 1 if ni and ni1 and ni > 0 and ni1 > 0 else None
+    eg = (oi_now / oi1 - 1 if oi_now and oi1 and oi_now > 0 and oi1 > 0
+          else ni / ni1 - 1 if ni and ni1 and ni > 0 and ni1 > 0 else None)
+    eg = min(eg, 0.5) if eg is not None else None
     growth_for_peg = eg if eg and eg > 0 else (cagr if cagr and cagr > 0 else None)
-    if pe:
-        used = fpe or pe
-        peg = used / (growth_for_peg * 100) if growth_for_peg else None
-        s = band(-peg, (-1, -1.5, -2, -3)) if peg is not None else band(-used, (-15, -22, -30, -45))
-        why = f"{'Forward' if fpe else 'Trailing'} P/E {used:.1f}" + (f", PEG {peg:.2f} on {pctp(growth_for_peg)} growth" if peg is not None else "")
-        if not fpe:
-            why += " (forward P/E unavailable)"
-    elif ps and g is not None and g > 0:
-        ratio = ps / (g * 100)
-        s = band(-ratio, (-0.10, -0.20, -0.35, -0.60))
-        why = f"Unprofitable, so valued on sales: P/S {ps:.1f} vs {pctp(g)} growth"
-    elif ps:
-        s, why = band(-ps, (-1, -2, -4, -8)), f"P/S {ps:.1f} with no growth"
-    else:
-        s, why = None, "No market cap or revenue"
-    if s is not None and pct_rank is not None:
-        if pct_rank <= 0.25:
-            s += 1; why += f"; P/S in the bottom quarter of its 3-yr range ({min(hist):.1f}–{max(hist):.1f})"
-        elif pct_rank >= 0.75:
-            s -= 1; why += f"; P/S in the top quarter of its 3-yr range ({min(hist):.1f}–{max(hist):.1f})"
-    cats["valuation"] = {"score": clamp(s) if s is not None else None, "reason": why + ".",
+    def valuation_at(k: float = 1.0):
+        """Valuation rating and reason if the share price were k × today's (every multiple scales with price)."""
+        if pe:
+            used = (fpe or pe) * k
+            peg = used / (growth_for_peg * 100) if growth_for_peg else None
+            s = band(-peg, (-1, -1.5, -2, -3)) if peg is not None else band(-used, (-15, -22, -30, -45))
+            why = f"{'Forward' if fpe else 'Trailing'} P/E {used:.1f}" + (f", PEG {peg:.2f} on {pctp(growth_for_peg)} growth" if peg is not None else "")
+            if not fpe:
+                why += " (forward P/E unavailable)"
+        elif ps and g is not None and g > 0:
+            s = band(-(ps * k) / (g * 100), (-0.10, -0.20, -0.35, -0.60))
+            why = f"Unprofitable, so valued on sales: P/S {ps * k:.1f} vs {pctp(g)} growth"
+        elif ps:
+            s, why = band(-ps * k, (-1, -2, -4, -8)), f"P/S {ps * k:.1f} with no growth"
+        else:
+            return None, "No market cap or revenue"
+        rank = (sum(1 for h in hist if h <= ps * k) / len(hist)) if ps and len(hist) >= 4 else None
+        if rank is not None:
+            if rank <= 0.25:
+                s += 1; why += f"; P/S in the bottom quarter of its 3-yr range ({min(hist):.1f}–{max(hist):.1f})"
+            elif rank >= 0.75:
+                s -= 1; why += f"; P/S in the top quarter of its 3-yr range ({min(hist):.1f}–{max(hist):.1f})"
+        return clamp(s), why
+
+    s, why = valuation_at(1.0)
+    cats["valuation"] = {"score": s, "reason": why + ".",
                          "metrics": {"Market cap": usd(mcap), "Market cap source": mcap_src, "P/S (TTM)": round(ps, 2) if ps else None, "P/E (TTM)": round(pe, 1) if pe else None,
                                      "Forward P/E": round(fpe, 1) if fpe else None, "P/S 3-yr range": f"{min(hist):.1f}–{max(hist):.1f}" if hist else None,
                                      "P/S percentile (3 yr)": pctp(pct_rank)}}
@@ -437,6 +464,8 @@ def score(ticker: str) -> dict:
         "estimates": "ok" if est.get("forward_pe") else est.get("error", "unavailable"),
         "categories": [{"key": k, "name": names[k], **v} for k, v in cats.items()],
         "flags": flags, "risk": {"volatility": vol, "fromHigh": dd, "marketCap": mcap},
+        "signal": {**stock_signal.technical(bars, lambda k: valuation_at(k)[0]),
+                   "options": cached(RAW / f"{ticker}.options.json", lambda: yahoo_options(ticker, price), 6 * 3600)} if len(bars) >= 260 else None,
         "series": {"revenue": [{"end": x["end"], "val": x["val"]} for x in rev_q[-16:]],
                    "grossMargin": [{"end": d, "val": gp_ / r_} for d, gp_ in ttm["gross_profit"][-12:] if (r_ := at(rev_ttm, d, 5))],
                    "fcfMargin": [{"end": d, "val": (o - (at(ttm["capex"], d, 5) or 0)) / r_} for d, o in ttm["ocf"][-12:] if (r_ := at(rev_ttm, d, 5))]},
