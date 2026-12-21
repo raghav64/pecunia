@@ -34,6 +34,7 @@ RAW = OUT / "raw"
 SEC_UA = os.environ.get("SEC_USER_AGENT", "Pecunia stock screener (personal, non-commercial)")
 BROWSER_UA = "Mozilla/5.0"  # what the rest of the app sends; a full browser UA string gets HTTP 429 from Yahoo
 MAX_AGE = 24 * 3600
+SCHEMA = 2  # bump when the output gains fields; older cached results are rebuilt (2: price & timing signal)
 
 CONCEPTS = {
     "revenue": ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "RevenueFromContractWithCustomerIncludingAssessedTax",
@@ -458,7 +459,7 @@ def score(ticker: str) -> dict:
     names = {"growth": "Revenue growth", "margin": "Gross margin", "profit": "Profitability & cash flow", "balance": "Balance sheet",
              "valuation": "Valuation", "dilution": "Dilution"}
     return {
-        "ticker": ticker, "name": name, "cik": cik, "asOf": end, "price": price, "priceDate": last_day,
+        "schema": SCHEMA, "ticker": ticker, "name": name, "cik": cik, "asOf": end, "price": price, "priceDate": last_day,
         "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sector": est.get("sector"), "industry": est.get("industry"), "summary": est.get("summary"),
         "estimates": "ok" if est.get("forward_pe") else est.get("error", "unavailable"),
@@ -481,7 +482,8 @@ def main() -> int:
     if not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", t):
         raise SystemExit(f"{t}: not a valid ticker")
     out = OUT / f"{t}.json"
-    if "--refresh" not in sys.argv and out.exists() and time.time() - out.stat().st_mtime < MAX_AGE:
+    if ("--refresh" not in sys.argv and out.exists() and time.time() - out.stat().st_mtime < MAX_AGE
+            and json.loads(out.read_text()).get("schema") == SCHEMA):
         print(f"{t}: cached")
         return 0
     res = score(t)

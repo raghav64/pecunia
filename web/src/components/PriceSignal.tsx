@@ -47,18 +47,28 @@ function signalAt(g: Signal["grid"][number], s: Signal, w: SW, quality: number |
   return { label: LABELS[i], tech, val, capped };
 }
 
+/** Every price on the ladder with its band; a higher price is never a better entry, so bands only step down. */
+function ladder(s: Signal, w: SW, quality: number | null, valOverride: number | null) {
+  let best = 4;
+  return s.grid.map((g) => {
+    const r = signalAt(g, s, w, quality, valOverride);
+    best = Math.min(best, LABELS.indexOf(r.label));
+    return { ...g, ...r, label: LABELS[best] };
+  });
+}
+const loadW = (): SW => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) ?? "{}") }; } catch { return DEFAULTS; } };
+
+/** Today's band for a ticker (for the leaderboard), with the signal weights saved in this browser. */
+export function signalNow(s: Signal, quality: number | null, valOverride: number | null) {
+  const rows = ladder(s, loadW(), quality, valOverride);
+  return rows.find((r) => r.move === 0) ?? rows[Math.floor(rows.length / 2)];
+}
+export const signalTone = (l: string) => TONE[l as Label] ?? "text-tx";
+
 export default function PriceSignal({ s, quality, valOverride }: { s: Signal; quality: number | null; valOverride: number | null }) {
-  const [w, setW] = useState<SW>(() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) ?? "{}") }; } catch { return DEFAULTS; } });
+  const [w, setW] = useState<SW>(loadW);
   useEffect(() => localStorage.setItem(SKEY, JSON.stringify(w)), [w]);
-  // the same stock at a higher price is never a better entry: sweep up the ladder so bands only step down
-  const rows = useMemo(() => {
-    let best = 4;
-    return s.grid.map((g) => {
-      const r = signalAt(g, s, w, quality, valOverride);
-      best = Math.min(best, LABELS.indexOf(r.label));
-      return { ...g, ...r, label: LABELS[best] };
-    });
-  }, [s, w, quality, valOverride]);
+  const rows = useMemo(() => ladder(s, w, quality, valOverride), [s, w, quality, valOverride]);
   const now = rows.find((r) => r.move === 0) ?? rows[Math.floor(rows.length / 2)];
   // contiguous price bands with the same label
   const bands = useMemo(() => {

@@ -5,7 +5,7 @@ import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { LoaderCircle, RefreshCw, RotateCcw, Sparkles, TriangleAlert } from "lucide-react";
 import { STATIC, api } from "../lib/api";
 import { Section, Skeleton, axisTick } from "../components/ui";
-import PriceSignal, { type Signal } from "../components/PriceSignal";
+import PriceSignal, { signalNow, signalTone, type Signal } from "../components/PriceSignal";
 
 type Cat = { key: string; name: string; score: number | null; reason: string; metrics?: Record<string, string | number | null> };
 type Qual = { theme: { name: string; score: number; reason: string }; moat: { score: number; reason: string }; risks: string[]; model: string; grounded: boolean; built: string };
@@ -54,6 +54,8 @@ function aggregate(r: ReturnType<typeof ratings>, w: Record<Key, number>) {
   const total = CATS.reduce((a, c) => a + Math.max(0, w[c.key]), 0);
   return { score: sw ? ((sum / sw - 1) / 4) * 100 : null, coverage: total ? sw / total : 0 };
 }
+/** Business quality for the signal: every category except valuation (the signal prices valuation itself). */
+const quality = (r: ReturnType<typeof ratings>, w: Record<Key, number>) => aggregate({ ...r, valuation: { ...r.valuation, score: null } }, w).score;
 const band = (x: number) => (x >= 75 ? ["Strong", "text-pos"] : x >= 60 ? ["Good", "text-pos"] : x >= 45 ? ["Mixed", "text-tx"] : ["Weak", "text-neg"]) as [string, string];
 const usd = (x?: number | null) => (x == null ? "–" : Math.abs(x) >= 1e12 ? `$${(x / 1e12).toFixed(2)}T` : Math.abs(x) >= 1e9 ? `$${(x / 1e9).toFixed(1)}B` : `$${(x / 1e6).toFixed(0)}M`);
 
@@ -208,8 +210,7 @@ function Detail({ t, weights, overrides, setOverrides, onChange }: {
 
       {s.signal && (() => {
         // quality = every category except valuation (valuation is priced separately at each price in the signal)
-        const q = aggregate({ ...r, valuation: { ...r.valuation, score: null } }, weights).score;
-        return <PriceSignal s={s.signal} quality={q} valOverride={r.valuation.overridden ? r.valuation.score : null} />;
+        return <PriceSignal s={s.signal} quality={quality(r, weights)} valOverride={r.valuation.overridden ? r.valuation.score : null} />;
       })()}
 
       <div className="grid grid-cols-3 gap-5">
@@ -270,7 +271,8 @@ function MiniChart({ title, data, kind, fmt }: { title: string; data: { end: str
 function Leaderboard({ rows, weights, overrides, current, onPick }: { rows?: Stock[]; weights: Record<Key, number>; overrides: Record<string, number>; current: string; onPick: (t: string) => void }) {
   const scored = useMemo(() => (rows ?? []).map((s) => {
     const r = ratings(s, overrides);
-    return { s, r, ...aggregate(r, weights) };
+    const sig = s.signal ? signalNow(s.signal, quality(r, weights), r.valuation.overridden ? r.valuation.score : null) : null;
+    return { s, r, sig, ...aggregate(r, weights) };
   }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), [rows, weights, overrides]);
   if (!rows) return <Skeleton className="h-48" />;
   return (
@@ -278,21 +280,22 @@ function Leaderboard({ rows, weights, overrides, current, onPick }: { rows?: Sto
       {scored.length === 0 ? <p className="text-[13px] text-tx-2">Nothing scored yet: enter a ticker above.</p> : (
         <table className="w-full text-[13px]">
           <thead><tr className="border-b border-line text-[11px] tracking-wide text-tx-3">
-            <th className="pb-2 text-left font-medium">TICKER</th><th className="pb-2 text-right font-medium">SCORE</th>
+            <th className="pb-2 text-left font-medium">TICKER</th><th className="pb-2 text-right font-medium">SCORE</th><th className="pb-2 pl-4 text-left font-medium">SIGNAL</th>
             {CATS.map((c) => <th key={c.key} className="pb-2 text-center font-medium" title={c.name}>{c.name.split(" ")[0].slice(0, 6).toUpperCase()}</th>)}
           </tr></thead>
           <tbody>
-            {scored.map(({ s, r, score, coverage }) => (
+            {scored.map(({ s, r, sig, score, coverage }) => (
               <tr key={s.ticker} onClick={() => onPick(s.ticker)} className={`cursor-pointer border-b border-line last:border-0 hover:bg-raised/50 ${s.ticker === current ? "bg-raised/60" : ""}`}>
                 <td className="py-2"><div className="font-semibold">{s.ticker}</div><div className="max-w-[180px] truncate text-[11px] text-tx-3">{s.name}</div></td>
                 <td className={`num py-2 text-right font-medium ${score != null ? band(score)[1] : "text-tx-3"}`}>{score == null ? "–" : Math.round(score)}{coverage < 0.999 && <span className="text-[10px] text-tx-3">*</span>}</td>
+                <td className={`whitespace-nowrap py-2 pl-4 font-medium ${sig ? signalTone(sig.label) : "text-tx-3"}`} title={sig ? `at $${s.signal!.price.toFixed(2)}` : "Re-pull to add a signal"}>{sig?.label ?? "–"}</td>
                 {CATS.map((c) => <td key={c.key} className={`num py-2 text-center ${r[c.key].overridden ? "text-orange" : "text-tx-2"}`}>{r[c.key].score ?? "–"}</td>)}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <p className="mt-2 text-[11px] text-tx-3">* some categories unrated; the score uses the rest. Orange = your override.</p>
+      <p className="mt-2 text-[11px] text-tx-3">* some categories unrated; the score uses the rest. Orange = your override. Signal = today's price & timing band (open a ticker for its price ladder).</p>
     </Section>
   );
 }

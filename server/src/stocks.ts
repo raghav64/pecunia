@@ -19,11 +19,12 @@ export type Qualitative = { theme: Rated & { name: string }; moat: Rated; risks:
 
 const fileFor = (t: string, kind: "" | ".qual" = "") => join(DIR(), `${t}${kind}.json`);
 const fresh = (f: string, maxAge: number) => existsSync(f) && Date.now() - statSync(f).mtimeMs < maxAge;
+const QUANT_SCHEMA = 2; // must match scripts/stock_score.py; older cached results are rebuilt
 
 const running = new Map<string, Promise<void>>();
 /** Runs stock_score.py when the cached result is missing, a day old, or a refresh is asked for. */
 export function ensureQuant(t: string, refresh = false): Promise<void> {
-  if (!refresh && fresh(fileFor(t), QUANT_MAX_AGE)) return Promise.resolve();
+  if (!refresh && fresh(fileFor(t), QUANT_MAX_AGE) && readJson<any>(fileFor(t))?.schema === QUANT_SCHEMA) return Promise.resolve();
   if (running.has(t)) return running.get(t)!;
   const p = new Promise<void>((res, rej) => {
     const proc = spawn(UV, ["run", "--quiet", "python", join(ROOT, "scripts", "stock_score.py"), t, ...(refresh ? ["--refresh"] : [])], { cwd: ROOT, env: process.env });
