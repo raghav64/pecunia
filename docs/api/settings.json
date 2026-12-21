@@ -1,1 +1,1 @@
-{"theme":"system","watchlist":["AAPL","MSFT","COST","WMT"],"refreshSeconds":30}
+{"theme":"system","watchlist":["AAPL","MSFT","COST","WMT"],"refreshSeconds":30,"accountGroups":[{"name":"Trading","brokers":["Webull","Robinhood"]}],"brokerOrder":["Webull","Robinhood","Fidelity"]}

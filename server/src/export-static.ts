@@ -42,7 +42,6 @@ for (const n of ["dips", "sectors"]) write(`analysis/${n}.json`, await get(`/api
 const spending = await get("/api/analysis/spending");
 write("analysis/spending.json", spending);
 write("plaid/status.json", { configured: true, env: "demo", items: spending.items.map((i: any) => ({ item_id: i.item_id, institution: i.institution, env: "demo", created: i.last_sync })) });
-write("trades.json", await get("/api/trades"));
 write("shadows.json", await get("/api/shadows"));
 write("shadows/series.json", await get(`/api/shadows/series?symbols=${shadows.join(",")}`));
 for (const t of shadows) write(`shadow/${t.replace("^", "_")}.json`, await get(`/api/shadow/${encodeURIComponent(t)}`));

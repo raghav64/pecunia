@@ -14,7 +14,7 @@ import { getQuotes, validSymbol } from "./quotes.js";
 import { allocation, history, positions, summary } from "./portfolio.js";
 import { bus, currentJob, startRefresh, type JobState } from "./jobs.js";
 import { benchmarks } from "./benchmarks.js";
-import { shadowList, shadowSeries, tradeData } from "./analysis.js";
+import { shadowList, shadowSeries } from "./analysis.js";
 import { ask, askConfigured, askErrorMessage, askModel, askTools, provider, type AskEvent, type Topic, type Turn } from "./ask.js";
 import { stream as honoStream } from "hono/streaming";
 import { brokersStatus, connectLink, disconnect as disconnectBroker, syncBrokers } from "./brokers.js";
@@ -70,9 +70,6 @@ app.get("/api/shadows", (c) => c.json(shadowList()));
 app.get("/api/shadows/series", (c) => {
   const syms = (c.req.query("symbols") ?? "").toUpperCase().split(",").filter(validSymbol).slice(0, 80);
   return c.json(shadowSeries(syms));
-});
-app.get("/api/trades", (c) => {
-  try { return c.json(tradeData()); } catch (e) { return fail(c, e); }
 });
 
 app.get("/api/analysis/:name{benchmarks|dips|sectors|spending}", (c) => {

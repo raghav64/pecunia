@@ -97,7 +97,6 @@ When `status` becomes `done`, reload the page to get the new embedded data. On `
 | `GET /api/benchmarks` | Payload for the S&P 500 / Nasdaq page: `{end, stats, spy, qqq, series:[{d, v, inv, twr, spy, qqq, spyVal, qqqVal}], monthly, why:{brokerSimpleReturn, avgAgeMonths, lastYear, last6m, firstYear, quarters[]}}` | file mtime |
 | `GET /api/shadows` | Every saved shadow without its daily arrays (Compare chips + leaderboard), sorted by value | disk |
 | `GET /api/shadows/series?symbols=XLV,XLP,…` | `{T: {vals[], idx[]}}` aligned to the portfolio's days (Re-orient calculator + mix builder); max 80 symbols | disk |
-| `GET /api/trades` | Trade log, per-symbol P&L, reconciliation vs Webull, legacy sells, data-quality facts (Trades & data page) | file mtime |
 | `GET /api/analysis/benchmarks` · `/dips` · `/sectors` · `/spending` | Contents of `analysis.json` · `dips.json` · `sectors.json` · `spending.json` (404 until built) | file mtime |
 | `GET /api/shadow/:ticker[?refresh=1]` | Same payload as v1 `/api/shadow`; recomputed via `shadow.py` when missing or stale | disk |
 | `POST /api/refresh` `{mode:"full"\|"prices"\|"cards"}` (`cards`: Plaid sync + spending analysis only) | Start job → `202 {jobId, job}` · `409` if busy · `403` without `X-Pecunia: 1` | — |

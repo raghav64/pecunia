@@ -39,7 +39,6 @@ Pecunia uses three measures that do work:
 | **Re-orient** | Sector ETFs and data-scored picks (risk-adjusted return, consistency, drawdown, correlation with *your* portfolio), a "what if I'd put $X in" calculator, and a mix builder that replays your history with a different allocation |
 | **Spending** | Every credit card via Plaid (read-only): spending by month and category vs your usual, drill-down into any category, top merchants, subscriptions with price-change alerts, unusual charges, filterable transactions |
 | **Spending trends** | Category × month heatmap, a small chart per category, year over year, day of the week, which card you use for what, and merchant movers |
-| **Data** | Full trade log, method notes, and a reconciliation of rebuilt share counts against the broker |
 
 <p>
 <img src="docs/screens/report-compare.png" width="49%"> <img src="docs/screens/report-dips.png" width="49%">

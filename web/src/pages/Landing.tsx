@@ -284,7 +284,6 @@ function PortfolioGlance() {
           ["/analysis/compare", "Compare any ticker", "Replay your deposits into any stock or fund"],
           ["/analysis/dips", "Dip buying", "Your best months and the news behind each sell-off"],
           ["/analysis/sectors", "Re-orient", "Sector picks, a $X calculator and a mix builder"],
-          ["/analysis/data", "Trades & data", "Every trade, the method, and a check against Webull"],
         ]} />
       </Panel>
     </Glance>

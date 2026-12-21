@@ -32,23 +32,3 @@ export function shadowSeries(tickers: string[]) {
   }
   return out;
 }
-
-/** Trade log, reconciliation and method facts for the Data page. */
-export function tradeData() {
-  const a = readJson<any>(join(DATA, "analysis.json"));
-  if (!a) throw Object.assign(new Error("Analysis not built yet: run ./run.sh or press Refresh"), { status: 404, expose: true });
-  const snap = readJson<any>(join(DATA, "positions_snapshot.json"));
-  const st = a.stats;
-  return {
-    end: st.end,
-    trades: a.trades.map((t: any) => ({ date: t.date, symbol: t.symbol, side: t.side, qty: t.qty, price: t.price, amount: Math.abs(t.flow) })),
-    reconciliation: a.reconciliation.filter((r: any) => r.webull || Math.abs(r.rebuilt) > 1e-6),
-    perSymbol: a.per_symbol,
-    legacySells: st.legacy_sells ?? [],
-    reconGap: st.recon_value_gap,
-    holdingsValue: st.holdings_value,
-    brokerMarketValue: snap?.market_value ?? null,
-    positionsAsOf: snap?.as_of ?? null,
-    nTrades: st.n_trades, firstTrade: st.first_trade, dividends: st.dividends, missingPrices: st.missing_prices ?? [],
-  };
-}
