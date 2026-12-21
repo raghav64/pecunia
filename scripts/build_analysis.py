@@ -184,6 +184,12 @@ def main() -> None:
     sym_buy = defaultdict(float); sym_sell = defaultdict(float); sym_div = defaultdict(float)
     day_flows = []  # (date, net flow) for IRR
     legacy = []
+    # month cohorts: each month's buys followed to today (FIFO lots per symbol, DRIP shares stay with their lot)
+    lots = defaultdict(list)                       # symbol -> [[month, shares], ...] oldest first
+    coh_flows = defaultdict(list)                  # month -> [(date, investor flow)] buys negative, sale proceeds positive
+    coh_spy = defaultdict(float)                   # month -> SPY units bought with the same dollars on the same days
+    coh_bought = defaultdict(float); coh_n = defaultdict(int)
+    coh_sym = defaultdict(lambda: defaultdict(float))  # month -> symbol -> dollars bought
 
     for d in cal:
         # dividends: paid on shares held going into the ex-date
@@ -197,6 +203,9 @@ def main() -> None:
                 div_cash += amt
                 sym_div[s] += amt
                 if c:
+                    grow = (sh + amt / c) / sh
+                    for lot in lots[s]:
+                        lot[1] *= grow
                     shares[s] += amt / c
         flow = 0.0
         for t in by_day.get(d, []):
@@ -208,6 +217,21 @@ def main() -> None:
                 continue
             shares[t["symbol"]] += q if t["side"] == "BUY" else -q
             flow += t["flow"]
+            spy_px = px[BENCH]["adj"][d]
+            if t["side"] == "BUY":
+                m = t["date"][:7]
+                lots[t["symbol"]].append([m, q])
+                coh_flows[m].append((d, -t["flow"])); coh_spy[m] += t["flow"] / spy_px
+                coh_bought[m] += t["flow"]; coh_n[m] += 1; coh_sym[m][t["symbol"]] += t["flow"]
+            else:  # FIFO: the oldest lots are sold first; proceeds go back to the cohort that bought them
+                left, price = q, abs(t["flow"]) / q
+                while left > 1e-12 and lots[t["symbol"]]:
+                    lot = lots[t["symbol"]][0]
+                    take = min(left, lot[1])
+                    coh_flows[lot[0]].append((d, take * price)); coh_spy[lot[0]] -= take * price / spy_px
+                    lot[1] -= take; left -= take
+                    if lot[1] <= 1e-12:
+                        lots[t["symbol"]].pop(0)
             (sym_buy if t["side"] == "BUY" else sym_sell)[t["symbol"]] += abs(t["flow"])
         # mark to market
         v = 0.0
@@ -250,6 +274,31 @@ def main() -> None:
     irr_spy = xirr([(d, -f) for d, f in day_flows] + [(end["d"], shadow_value)])
     irr_qqq = xirr([(d, -f) for d, f in day_flows] + [(end["d"], end["shadow_q"])])
     yrs = (datetime.fromisoformat(end["d"]) - datetime.fromisoformat(series[0]["d"])).days / 365.25
+
+    # month cohorts: what each month's buys are worth today vs the same dollars in SPY
+    coh_value = defaultdict(float)
+    for s, ls in lots.items():
+        for m, q in ls:
+            coh_value[m] += q * (last_close[s] or 0)
+    spy_end = px[BENCH]["adj"][end["d"]]
+    cohorts = []
+    for m in sorted(coh_bought):
+        fl = sorted(coh_flows[m])
+        proceeds = sum(a for _, a in fl if a > 0)
+        val, spy_val = coh_value[m], max(coh_spy[m], 0) * spy_end
+        total, spy_total = val + proceeds, spy_val + proceeds
+        buys = [(d, -a) for d, a in fl if a < 0]
+        age = sum((datetime.fromisoformat(end["d"]) - datetime.fromisoformat(d)).days * a for d, a in buys) / sum(a for _, a in buys) / 365.25
+        irr = xirr(fl + [(end["d"], val)]) if val > 0 else float("nan")
+        spy_irr = xirr(fl + [(end["d"], spy_val)]) if spy_val > 0 else float("nan")
+        cohorts.append({
+            "m": m, "invested": round(coh_bought[m], 2), "n": coh_n[m], "value": round(val, 2), "proceeds": round(proceeds, 2),
+            "gain": round(total - coh_bought[m], 2), "ret": round(total / coh_bought[m] - 1, 5),
+            "irr": None if irr != irr else round(irr, 5), "years": round(age, 3),
+            "spy_value": round(spy_total, 2), "spy_ret": round(spy_total / coh_bought[m] - 1, 5),
+            "spy_irr": None if spy_irr != spy_irr else round(spy_irr, 5), "vs_spy": round(total - spy_total, 2),
+            "top": [{"symbol": k, "amount": round(v, 2)} for k, v in sorted(coh_sym[m].items(), key=lambda kv: -kv[1])[:3]],
+        })
 
     # reconciliation vs Webull
     snap = json.loads((DATA / "positions_snapshot.json").read_text())
@@ -304,6 +353,7 @@ def main() -> None:
         stats[name] = round(dd, 4)
 
     out = {"stats": stats, "series": series, "per_symbol": per_sym, "reconciliation": recon,
+           "cohorts": cohorts,
            "monthly": [{"m": k, **{kk: round(vv, 2) for kk, vv in v.items()}} for k, v in sorted(monthly.items())],
            "trades": [{k: t[k] for k in ("date", "symbol", "side", "qty", "price", "flow")} for t in trades]}
     (DATA / "analysis.json").write_text(json.dumps(out, separators=(",", ":")))

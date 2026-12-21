@@ -97,12 +97,15 @@ export function useLiveStream(watch: string[]) {
 }
 
 export type BenchSummary = { ticker: string; name: string; invested: number; value: number; gain: number; irr: number | null; twr: number; dd: number; lateStart: boolean; firstPrice: string };
+/** One month's buys, followed to today. worth includes any sale proceeds; irr is annualized (null if it can't be solved). */
+export type Cohort = { m: string; invested: number; n: number; worth: number; ret: number; irr: number | null; years: number; spyWorth: number; spyRet: number; spyIrr: number | null; vsSpy: number; top: string[] };
 export type BasePayload = {
   end: string;
   stats: { actualValue: number; netInvested: number; gain: number; irr: number; twr: number; dd: number; nTrades: number; nBuys: number; years: number };
   spy: BenchSummary; qqq: BenchSummary;
   series: { d: string; v: number; inv: number; twr: number; spy: number; qqq: number; spyVal: number; qqqVal: number }[];
   monthly: { m: string; buy: number; sell: number; n: number }[];
+  cohorts: Cohort[];
   why: { brokerSimpleReturn: number | null; avgAgeMonths: number; accountMonths: number; totalBought: number; lastYear: number; last6m: number; firstYear: number; firstYearLabel: string; quarters: { q: string; amount: number }[] };
 };
 /** Portfolio series + SPY/QQQ shadows: the base every analysis page compares against. */

@@ -4,7 +4,8 @@ import { DATA, readJson } from "./config.js";
 
 type Row = { d: string; v: number; inv: number; twr: number; spy: number; qqq: number; shadow: number; shadow_q: number };
 type Trade = { date: string; side: string; flow: number };
-type Analysis = { stats: Record<string, any>; series: Row[]; monthly: { m: string; buy: number; sell: number; n: number }[]; trades: Trade[] };
+type Cohort = { m: string; invested: number; n: number; value: number; proceeds: number; gain: number; ret: number; irr: number | null; years: number; spy_value: number; spy_ret: number; spy_irr: number | null; vs_spy: number; top: { symbol: string; amount: number }[] };
+type Analysis = { stats: Record<string, any>; series: Row[]; monthly: { m: string; buy: number; sell: number; n: number }[]; trades: Trade[]; cohorts?: Cohort[] };
 type Shadow = { ticker: string; name: string; invested: number; value: number; gain: number; irr: number | null; twr: number; dd: number; start: string; end: string; late_start: boolean; first_price: string };
 
 const pick = (s: Shadow | null) =>
@@ -46,6 +47,11 @@ export function benchmarks() {
     // one row per trading day: your value, net invested, TWR index, benchmark indexes and shadow values
     series: a.series.map((r) => ({ d: r.d, v: r.v, inv: r.inv, twr: r.twr, spy: r.spy, qqq: r.qqq, spyVal: r.shadow, qqqVal: r.shadow_q })),
     monthly: a.monthly,
+    // each month's buys followed to today (FIFO lots, reinvested dividends) vs the same dollars in SPY
+    cohorts: (a.cohorts ?? []).map((c) => ({
+      m: c.m, invested: c.invested, n: c.n, worth: c.value + c.proceeds, ret: c.ret, irr: c.irr, years: c.years,
+      spyWorth: c.spy_value, spyRet: c.spy_ret, spyIrr: c.spy_irr, vsSpy: c.vs_spy, top: c.top.map((t) => t.symbol),
+    })),
     why: {
       brokerSimpleReturn: snap ? snap.unrealized_pnl / (snap.market_value - snap.unrealized_pnl) : null,
       avgAgeMonths: total ? buys.reduce((s, t) => s + t.flow * ageDays(t.date), 0) / total / 30.4 : 0,
