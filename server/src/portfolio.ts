@@ -31,7 +31,7 @@ export type Position = {
 };
 /**
  * Totals for one broker (all its accounts) or for everything.
- * gain / invested: Webull = value minus the money put in (full trade history); other brokers = value of the
+ * gain / invested: Webull = value minus the money put in (buys - sales from the full trade history, plus cash); other brokers = value of the
  * positions minus their cost (average price x shares) plus cash, because their trade history isn't imported yet.
  */
 export type BrokerTotal = {
@@ -97,7 +97,7 @@ export async function summary() {
     const value = own.reduce((t, r) => t + r.value, 0) + acc.cash;
     const day = own.reduce((t, r) => t + r.dayChange, 0);
     let gain: number, invested: number;
-    if (acc.source === "webull" && a) { invested = st.net_invested; gain = value - invested; }
+    if (acc.source === "webull" && a) { invested = st.net_invested + acc.cash; gain = value - invested; } // net_invested = buys - sales, so cash is money put in, not profit
     else {
       const costed = own.filter((r) => r.avgCost > 0);
       const cost = costed.reduce((t, r) => t + r.qty * r.avgCost, 0);

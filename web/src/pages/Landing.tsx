@@ -223,7 +223,8 @@ function PortfolioGlance() {
   const { data: s } = useSummary();
   const { data: pos } = usePositions();
   const value = s?.value ?? base?.stats.actualValue ?? 0;
-  const invested = base?.stats.netInvested ?? 0;
+  // includes uninvested cash, like webullValue, so cash never counts as profit
+  const invested = s?.byBroker?.find((b) => b.source === "webull")?.invested ?? base?.stats.netInvested ?? 0;
   const multi = (s?.accounts?.length ?? 1) > 1;
   const webull = s?.webullValue ?? value; // money put in is only known for Webull, so the gain compares Webull with it
   const total = pos ? pos.positions.reduce((a, p) => a + p.value, 0) + pos.cash : 0;
